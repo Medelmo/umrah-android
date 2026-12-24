@@ -121,6 +121,9 @@ fun DocumentsScreen(
 private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onEdit: (DocumentEntry) -> Unit, onPin: (DocumentEntry) -> Unit) {
     val c = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
+    val reveal = LocalReveal.current
+    val hidden = Secrets.note(doc)
+    val open = "doc/${doc.id}" in reveal
     Surface(Modifier.side(), color = c.surface, shape = MaterialTheme.shapes.medium) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.show), role = Role.Button) { onShow(doc) }
@@ -134,8 +137,9 @@ private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onE
                     listOf(doc.person, stringResource(doc.category.label)).filter { it.isNotBlank() }.joinToString(", "),
                     style = MaterialTheme.typography.bodyMedium, color = c.muted,
                 )
-                if (doc.note.isNotBlank()) Text(Secrets.note(doc), style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (doc.note.isNotBlank()) Text(if (open) doc.note else hidden, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = if (open) 8 else 2, overflow = TextOverflow.Ellipsis)
             }
+            if (hidden != doc.note) EyeButton(open, doc.title) { reveal.toggle("doc/${doc.id}") }
             if (doc.pinned) Ico(R.drawable.ph_push_pin, stringResource(R.string.pinned), size = 20.dp, tint = c.highlight)
             Box {
                 IconButton({ menu = true }, Modifier.size(48.dp)) { Ico(R.drawable.ph_dots_three_vertical, stringResource(R.string.more_for, doc.title), tint = c.muted) }

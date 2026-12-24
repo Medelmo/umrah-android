@@ -170,7 +170,7 @@ fun DetailScreen(e: TripEntry, documents: List<DocumentEntry>, onBack: () -> Uni
                 Ico(d.category.icon); Text(listOf(d.title, d.person).filter { it.isNotBlank() }.joinToString(", "), Modifier.padding(start = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (e.text.isNotBlank()) item(key = "text") { Card(Modifier.side()) { SecretText(e) { Text(e.text, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)) } } }
+        if (e.text.isNotBlank() && !textInFields(e)) item(key = "text") { Card(Modifier.side()) { SecretText(e) { Text(e.text, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)) } } }
         val rows = listOfNotNull(
             e.place.ifBlank { null }?.let { InfoField(stringOf(R.string.field_place, context), it, icon = "map") }, e.phone.ifBlank { null }?.let { InfoField(stringOf(R.string.field_phone, context), it, icon = "phone") },
         ) + e.fields

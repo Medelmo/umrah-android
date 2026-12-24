@@ -21,6 +21,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import de.elmouddene.umrah.R
 import de.elmouddene.umrah.core.InfoField
@@ -43,6 +44,9 @@ fun EyeButton(shown: Boolean, what: String, onClick: () -> Unit) = IconButton(on
     Ico(if (shown) R.drawable.ph_eye_slash else R.drawable.ph_eye, stringResource(if (shown) R.string.hide_item else R.string.reveal_item, what), tint = LocalPalette.current.highlight)
 }
 
+/** Steht der Text eines Eintrags im Gesundheitsblock? Ein eigenes "Anzeigen" nur fuer den Text sah aus, als waere sonst nichts da. */
+fun textInFields(entry: TripEntry, fields: List<InfoField> = entry.fields) = Secrets.inText(entry) && fields.any { Secrets.of(entry, it) == Secrets.Kind.HEALTH }
+
 /** Alle Angaben eines Eintrags. Nummern sind verdeckt, Gesundheit steht als ein Block ohne Einzelheiten da. */
 @Composable
 fun Fields(entry: TripEntry, fields: List<InfoField>, modifier: Modifier = Modifier) {
@@ -58,12 +62,15 @@ fun Fields(entry: TripEntry, fields: List<InfoField>, modifier: Modifier = Modif
             Secrets.Kind.NUMBER -> { val k = key(f); rows += { if (k in reveal) FieldRow(f) { reveal.toggle(k) } else HiddenRow(f.icon, f.label, Secrets.DOTS) { reveal.toggle(k) } } }
             Secrets.Kind.HEALTH -> if (f === health.first()) {
                 rows += { HealthRow(health.size, healthKey in reveal) { reveal.toggle(healthKey) } }
+                if (healthKey in reveal && textInFields(entry, fields)) rows += {
+                    Text(entry.text, Modifier.fillMaxWidth().padding(16.dp, 12.dp), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content), color = LocalPalette.current.muted)
+                }
                 if (healthKey in reveal) health.forEach { h -> rows += { FieldRow(h) } }
             }
         }
     }
     Column(modifier) {
-        if (keys.size > 1) {
+        if (keys.size > 1 || health.isNotEmpty()) {
             val all = keys.all { it in reveal }
             TextButton({ reveal.set(keys, !all) }, Modifier.align(Alignment.End).touch()) {
                 Ico(if (all) R.drawable.ph_eye_slash else R.drawable.ph_eye, size = 20.dp)

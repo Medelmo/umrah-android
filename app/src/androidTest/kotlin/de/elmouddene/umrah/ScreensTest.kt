@@ -118,7 +118,7 @@ private val trip = Templates.entries.map { if (it.id in setOf("tpl-docs-1", "tpl
     TripEntry("m1", EntryKind.PERSON, title = "Papa", rank = 0, fields = listOf(InfoField("Reisepass", "X0000001", "gültig bis 01.05.2034", "id"), InfoField("Visum", "6000000000", "mehrfache Einreise", "globe"), InfoField("Versicherung", "E000000000", "Tag und Nacht erreichbar", "shield"), InfoField("Allergien", "Keine bekannt", icon = "heart"), InfoField("Hausarzt", "+49 951 000000", "Praxis Beispiel", "phone"), InfoField("Blutgruppe", icon = "blood", open = true))),
     TripEntry("m2", EntryKind.PERSON, title = "Mama", rank = 1), TripEntry("m3", EntryKind.PERSON, title = "Kind 1", rank = 2), TripEntry("m4", EntryKind.PERSON, title = "Kind 2", rank = 3),
     TripEntry("i1", EntryKind.INFO, title = "Unsere Wohnung", type = "HOME", text = "Adresse, Strom, Schlüssel"), TripEntry("i2", EntryKind.INFO, title = "Internet in Saudi-Arabien", type = "PHONE", text = "eSIM und Tarife"),
-    TripEntry("h1", EntryKind.INFO, title = "Impfungen Papa", type = "HEALTH", fields = listOf(InfoField("Meningokokken ACWY", "01.04.2030", icon = "syringe"), InfoField("Tetanus", "01.02.2028", icon = "syringe"))),
+    TripEntry("h1", EntryKind.INFO, title = "Impfungen Papa", type = "HEALTH", text = "Impfstoffe mit Datum", fields = listOf(InfoField("Meningokokken ACWY", "01.04.2030", icon = "syringe"), InfoField("Tetanus", "01.02.2028", icon = "syringe"))),
     TripEntry("h2", EntryKind.INFO, title = "Impfungen Kind 1", type = "HEALTH", fields = listOf(InfoField("Meningokokken ACWY", "02.04.2030", icon = "syringe"))),
     TripEntry("n1", EntryKind.NOTE, title = "Treffpunkt", text = "Vor Tor 79, bei der Uhr"), TripEntry("c1", EntryKind.CONTACT, title = "Hotel Beispiel", text = "فندق المثال، شارع المثال، مكة المكرمة", phone = "+966 12 000 0000", public = true))
 class ScreensTest {
@@ -203,6 +203,7 @@ class ScreensTest {
         "today-evening" -> Home(entries, sampleDe, evening, onSave)
         "today-noon" -> Home(entries, sampleDe, noon, onSave)
         "today-empty" -> Home(Templates.entries, emptyList(), before, onSave)
+        "vaccinations" -> DetailScreen(entries.first { it.id == "h1" }, sampleDe, {}, {}, {}, onSave)
         "detail" -> DetailScreen(entries.first { it.id == "p2" }, sampleDe, {}, {}, {}, onSave)
         "plan" -> Tabs(Tab.PLAN, {}) { PlanScreen(entries, day, {}, onSave) {} }
         "lists" -> Tabs(Tab.LISTS, {}) { ListsScreen(entries, {}) {} }
@@ -307,6 +308,30 @@ class ScreensTest {
         rule.waitUntilAtLeastOneExists(hasText("Impfungen Kind 1"), 5_000)
         rule.waitForIdle()
         count("Impfungen Papa", 0); count("Impfungen Kind 1", 1)
+    }
+
+    /** Vom echten Handy gemeldet: "Anzeigen" brachte nur den Untertitel, die Impfungen selbst blieben verborgen. */
+    @Test fun oneTapShowsAllVaccinations() {
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { val reveal = remember { Reveal() }; CompositionLocalProvider(LocalReveal provides reveal) { Trip("vaccinations", trip) } } }
+        val all = listOf("Impfstoffe mit Datum", "Meningokokken ACWY", "01.04.2030", "Tetanus", "01.02.2028")
+        fun gone() = all.forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        gone(); rule.onAllNodesWithText("Anzeigen").assertCountEquals(0)
+        shot("vaccinations-hidden")
+        rule.onNodeWithText("Alles zeigen").performClick()
+        all.forEach { rule.onNodeWithText(it).assertExists() }
+        shot("vaccinations-shown")
+        rule.onNodeWithText("Alles verbergen").performScrollTo().performClick()
+        gone()
+        rule.onNodeWithContentDescription("Gesundheit anzeigen").performClick()
+        all.forEach { rule.onNodeWithText(it).assertExists() }
+    }
+
+    @Test fun hiddenDocumentNotesCanBeShown() {
+        val doc = doc(1, "Impfpass", "Papa", DocCategory.HEALTH, note = "Seite mit Gelbfieber")
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { val reveal = remember { Reveal() }; CompositionLocalProvider(LocalReveal provides reveal) { Documents(listOf(doc)) } } }
+        rule.onAllNodesWithText("Seite mit Gelbfieber").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Impfpass anzeigen").performScrollTo().performClick()
+        rule.onNodeWithText("Seite mit Gelbfieber").assertExists()
     }
 
     @Test fun secretsAreHiddenUntilTheEyeIsTapped() {

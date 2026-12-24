@@ -48,6 +48,12 @@ class SecretsTest {
         assertEquals("Nummer ••••••, gültig bis 17.09.2027", Secrets.note(doc(DocCategory.IDENTITY, "Nummer 6000000000, gültig bis 17.09.2027")))
     }
 
+    @Test fun `a year tells two health documents apart, words stay hidden`() {
+        assertEquals("2022", Secrets.note(doc(DocCategory.HEALTH, "2022")))
+        assertEquals(Secrets.DOTS, Secrets.note(doc(DocCategory.HEALTH, "Beispiel 2022")))
+        assertEquals(Secrets.DOTS, Secrets.note(doc(DocCategory.HEALTH, "6000000000")))
+    }
+
     @Test fun `texts about health are hidden`() {
         assertEquals(true, Secrets.inText(TripEntry("c", EntryKind.CONTACT, title = "Gesundheit Papa", text = "Beispiel")))
         assertEquals(true, Secrets.inText(TripEntry("c", EntryKind.CONTACT, title = "Karte", text = "Medication: example")))

@@ -42,7 +42,8 @@ object Secrets {
     /** Notiz an einem Dokument: Nur die Nummer wird ersetzt, "gueltig bis" bleibt lesbar. Tickets und Buchungen braucht man am Schalter. */
     fun note(d: DocumentEntry) = when (d.category) {
         DocCategory.IDENTITY, DocCategory.INSURANCE -> token.replace(d.note) { if (isNumber(it.value)) DOTS else it.value }
-        DocCategory.HEALTH -> if (d.note.isBlank()) "" else DOTS
+        // Jahr oder Datum verraet nichts und unterscheidet zwei Mutterpaesse.
+        DocCategory.HEALTH -> if (d.note.none { it.isLetter() } && !hasNumber(d.note)) d.note else DOTS
         else -> d.note
     }
 

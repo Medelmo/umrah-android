@@ -78,7 +78,7 @@ fun FamilyScreen(
                         if (own.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(own, key = { it.id }) { DocTile(it, onShow) } }
                         val topics = health[p.id].orEmpty()
                         if (topics.isNotEmpty()) Group(Modifier.side(), topics.map { e -> { LinkRow(EntryType.of(e).icon, e.title(isArabic()), pluralStringResource(R.plurals.info_count, e.fields.size, e.fields.size)) { onOpen(e) } } })
-                        if (p.text.isNotBlank()) Column(Modifier.side().padding(start = 4.dp)) { SecretText(p) { Muted(p.text) } }
+                        if (p.text.isNotBlank() && !textInFields(p)) Column(Modifier.side().padding(start = 4.dp)) { SecretText(p) { Muted(p.text) } }
                         if (p.fields.isNotEmpty()) Fields(p, p.fields, Modifier.side())
                         Row(Modifier.side()) {
                             TextButton({ onEdit(p) }, Modifier.touch()) { Text(stringResource(R.string.edit_item, p.title)) }
