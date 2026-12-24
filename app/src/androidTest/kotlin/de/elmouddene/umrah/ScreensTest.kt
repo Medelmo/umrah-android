@@ -296,6 +296,7 @@ class ScreensTest {
         rule.onNodeWithText("Dokument 30").assertIsDisplayed()
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun vaccinationsStandWithTheirPerson() {
         rule.setContent { Stage("de", DesignId.MEKKA, false) { Trip("family", trip) } }
         fun count(text: String, n: Int) = rule.onAllNodesWithText(text).assertCountEquals(n)
