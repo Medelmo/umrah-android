@@ -1,3 +1,14 @@
+## [1.1.0](https://github.com/Medelmo/umrah-android/compare/v1.0.0...v1.1.0) (2026-12-24)
+
+### Neue Funktionen
+
+* neue Oberflaeche mit fuenf Welten, Reiseverlauf, Familie und ZIP-Import ([8a4ac37](https://github.com/Medelmo/umrah-android/commit/8a4ac37e4840b71988496059fd200047e1eb6395))
+* Startseite folgt der Uhr und zeigt offene Aufgaben getrennt ([0d9f30e](https://github.com/Medelmo/umrah-android/commit/0d9f30e6a235c7d7e058926a921a7407f548e134))
+
+### Fehlerbehebungen
+
+* Wortabstand, Symbole, arabische Startseite und Telefonnummern ([13c14b3](https://github.com/Medelmo/umrah-android/commit/13c14b33ea9add4575bb1563231fb0072257cf98))
+
 ## 1.0.0 (2026-12-24)
 
 ### Neue Funktionen
