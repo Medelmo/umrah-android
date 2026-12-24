@@ -16,3 +16,5 @@ captures/
 signing/
 keystore.properties
 *.b64
+art/guide3d/out/
+__pycache__/

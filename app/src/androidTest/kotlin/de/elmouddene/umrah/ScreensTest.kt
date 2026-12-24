@@ -26,17 +26,21 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
+import de.elmouddene.umrah.core.Guide
 import de.elmouddene.umrah.core.MimeTypes
+import de.elmouddene.umrah.core.RoundCounter
 import de.elmouddene.umrah.data.PageSource
 import de.elmouddene.umrah.ui.DesignId
 import de.elmouddene.umrah.ui.DocumentsScreen
 import de.elmouddene.umrah.ui.EditScreen
 import de.elmouddene.umrah.ui.EditValues
+import de.elmouddene.umrah.ui.GuideScreen
 import de.elmouddene.umrah.ui.LockScreen
 import de.elmouddene.umrah.ui.SettingsScreen
 import de.elmouddene.umrah.ui.ShowScreen
@@ -80,7 +84,7 @@ class ScreensTest {
 
     @Composable
     private fun Documents(docs: List<DocumentEntry>, onShow: (DocumentEntry) -> Unit = {}) =
-        DocumentsScreen(docs, onShow, {}, {}, {}, {}, {})
+        DocumentsScreen(docs, onShow, {}, {}, {}, {}, {}, {})
 
     @Test fun allDesigns() {
         var step by mutableStateOf(Triple("de", DesignId.MARMOR, false))
@@ -106,6 +110,22 @@ class ScreensTest {
         }
         listOf("empty", "edit", "settings", "lock").forEach { step = it to "de"; shot("${it}-de") }
         listOf("empty", "settings").forEach { step = it to "ar"; shot("${it}-ar") }
+    }
+
+    @Test fun guideShowsEveryStepInBothLanguages() {
+        var step by mutableStateOf<Pair<Int?, String>>(null to "de")
+        rule.setContent { Stage(step.second, DesignId.MARMOR, false) { GuideScreen(step.first, RoundCounter(3), RoundCounter(1), {}, {}, {}) } }
+        listOf("de", "ar").forEach { lang -> (listOf(null) + Guide.steps.indices).forEach { i -> step = i to lang; shot("guide-$lang-${i?.plus(1) ?: 0}") } }
+    }
+
+    @Test fun counterCountsToSevenAndStops() {
+        var count by mutableStateOf(RoundCounter())
+        rule.setContent { Stage("de", DesignId.MARMOR, false) { GuideScreen(3, count, RoundCounter(), {}, { count = it }, {}) } }
+        repeat(RoundCounter.TOTAL) { rule.onNodeWithText("Runde fertig").performScrollTo().performClick() }
+        assertEquals(RoundCounter(7), count)
+        rule.onAllNodesWithText("Runde fertig").assertCountEquals(0)
+        rule.onNodeWithText("Eine zurück").performScrollTo().performClick()
+        assertEquals(RoundCounter(6), count)
     }
 
     @Test fun searchFindsAndTapShows() {

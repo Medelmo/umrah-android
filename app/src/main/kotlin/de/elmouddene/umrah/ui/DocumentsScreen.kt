@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -58,6 +59,7 @@ import de.elmouddene.umrah.R
 import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.DocumentSearch
+import de.elmouddene.umrah.core.GuideScene
 
 fun Modifier.touch() = heightIn(min = 52.dp)
 
@@ -77,7 +79,7 @@ fun List<DocumentEntry>.persons() = map { it.person }.filter { it.isNotBlank() }
 @Composable
 fun DocumentsScreen(
     documents: List<DocumentEntry>, onShow: (DocumentEntry) -> Unit, onEdit: (DocumentEntry) -> Unit, onPin: (DocumentEntry) -> Unit,
-    onPickFiles: () -> Unit, onTakePhoto: () -> Unit, onSettings: () -> Unit,
+    onPickFiles: () -> Unit, onTakePhoto: () -> Unit, onSettings: () -> Unit, onGuide: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<DocCategory?>(null) }
@@ -104,6 +106,7 @@ fun DocumentsScreen(
                 }
             }
             item(key = "band") { SignatureBand() }
+            item(key = "guide") { GuideCard(onGuide) }
             if (documents.isEmpty()) {
                 item(key = "empty") { EmptyState(onPickFiles, onTakePhoto) }
                 return@LazyColumn
@@ -171,6 +174,20 @@ private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onE
                     DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; onEdit(doc) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GuideCard(onGuide: () -> Unit) {
+    val c = LocalPalette.current
+    Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onGuide).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SceneThumb(GuideScene.KAABA, Modifier.size(96.dp, 75.dp))
+            Text(stringResource(R.string.guide_title), style = MaterialTheme.typography.titleMedium)
         }
     }
 }

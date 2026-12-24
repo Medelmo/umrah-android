@@ -42,6 +42,8 @@ fun AppRoot(
 ) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
+    var guide by rememberSaveable { mutableStateOf(false) }
+    var guideStep by rememberSaveable { mutableStateOf<Int?>(null) }
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
     LaunchedEffect(s.message) {
@@ -52,11 +54,16 @@ fun AppRoot(
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when {
+            // Vor der Sperre: Der Leitfaden enthaelt nichts Persoenliches und muss beim Tawaf ohne Abfrage offen bleiben.
+            guide && s.gate != LockGate.State.SHOWING && s.draft == null -> {
+                BackHandler { if (guideStep != null) guideStep = null else guide = false }
+                GuideScreen(guideStep, s.tawaf, s.sai, { guideStep = it }, vm::setTawaf, vm::setSai, onClose = { guide = false })
+            }
             !s.deviceSecure -> LockScreen(
                 stringResource(R.string.no_lock_title), stringResource(R.string.no_lock_body), stringResource(R.string.open_settings), onOpenSecuritySettings,
             )
             s.gate == LockGate.State.LOCKED -> {
-                LockScreen(stringResource(R.string.app_name), stringResource(R.string.locked_body), stringResource(R.string.unlock), onUnlock)
+                LockScreen(stringResource(R.string.app_name), stringResource(R.string.locked_body), stringResource(R.string.unlock), onUnlock, onGuide = { guide = true })
                 LaunchedEffect(Unit) { onUnlock() }
             }
             s.showing != null -> ShowScreen(s.showing, onExit = onUnlock) { vm.openPages(s.showing) }
@@ -85,7 +92,7 @@ fun AppRoot(
             }
             else -> DocumentsScreen(
                 s.documents, onShow = vm::show, onEdit = { editing = it.id }, onPin = { vm.update(it.copy(pinned = !it.pinned)) },
-                onPickFiles = onPickFiles, onTakePhoto = onTakePhoto, onSettings = { settings = true },
+                onPickFiles = onPickFiles, onTakePhoto = onTakePhoto, onSettings = { settings = true }, onGuide = { guide = true },
             )
         }
         if (s.busy && s.gate == LockGate.State.OPEN) {
@@ -101,7 +108,7 @@ fun AppRoot(
 }
 
 @Composable
-fun LockScreen(title: String, body: String, action: String, onAction: () -> Unit) {
+fun LockScreen(title: String, body: String, action: String, onAction: () -> Unit, onGuide: (() -> Unit)? = null) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
@@ -110,6 +117,7 @@ fun LockScreen(title: String, body: String, action: String, onAction: () -> Unit
         Text(title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
         Text(body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = LocalPalette.current.muted)
         Button(onAction, Modifier.touch()) { Text(action) }
+        if (onGuide != null) TextButton(onGuide, Modifier.touch()) { Text(stringResource(R.string.guide_open_locked)) }
     }
 }
 

@@ -87,6 +87,13 @@ class CoreTest {
         assertEquals(0, ReservePackage.import(w, pass) { p.inputStream() }.changed)
     }
 
+    @Test fun `verify reads the whole package and notices damage and wrong passwords`() {
+        val v = vault(); v.add(pdf, "Visum"); v.add(png, "Foto"); val p = pack(v)
+        assertEquals(2, ReservePackage.verify(pass) { p.inputStream() })
+        assertFailsWith<WrongPasswordException> { ReservePackage.verify("ganz falsch 1".toCharArray()) { p.inputStream() } }
+        assertFailsWith<BrokenPackageException> { ReservePackage.verify(pass) { p.copyOf(p.size - 5).inputStream() } }
+    }
+
     @Test fun `import keeps the newer local version and unrelated documents`() {
         val v = vault(); val a = v.add(pdf, "Alt"); val p = pack(v)
         clock = 9000; v.update(a.copy(title = "Neu")); v.add(png, "Extra")

@@ -19,6 +19,7 @@ import de.elmouddene.umrah.core.DocumentVault
 import de.elmouddene.umrah.core.LockGate
 import de.elmouddene.umrah.core.MimeTypes
 import de.elmouddene.umrah.core.ReservePackage
+import de.elmouddene.umrah.core.RoundCounter
 import de.elmouddene.umrah.core.UnsupportedDocumentException
 import de.elmouddene.umrah.core.WrongPasswordException
 import de.elmouddene.umrah.data.PageSource
@@ -53,6 +54,8 @@ data class UiState(
     val busy: Boolean = false,
     val design: DesignId = DesignId.DEFAULT,
     val message: Message? = null,
+    val tawaf: RoundCounter = RoundCounter(),
+    val sai: RoundCounter = RoundCounter(),
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -62,7 +65,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var vault: DocumentVault? = null
     private val incoming = ArrayDeque<Uri>()
 
-    private val _state = MutableStateFlow(UiState(design = DesignId.fromName(prefs.getString("design", null))))
+    private val _state = MutableStateFlow(
+        UiState(
+            design = DesignId.fromName(prefs.getString("design", null)),
+            tawaf = RoundCounter.of(prefs.getInt("tawaf", 0)), sai = RoundCounter.of(prefs.getInt("sai", 0)),
+        ),
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     /** Zieldatei der Kamera. Liegt nur bis zum Import im Cache. */
@@ -244,6 +252,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // --- Sonstiges ---
 
     fun setDesign(d: DesignId) { prefs.edit { putString("design", d.name) }; _state.update { it.copy(design = d) } }
+
+    /** Die Zaehler ueberstehen auch einen Neustart des Handys. */
+    fun setTawaf(c: RoundCounter) { prefs.edit(commit = true) { putInt("tawaf", c.done) }; _state.update { it.copy(tawaf = c) } }
+    fun setSai(c: RoundCounter) { prefs.edit(commit = true) { putInt("sai", c.done) }; _state.update { it.copy(sai = c) } }
+
     fun messageShown() = _state.update { it.copy(message = null) }
     private fun say(@StringRes text: Int, vararg args: Any) = _state.update { it.copy(message = Message(text, args.toList())) }
 
