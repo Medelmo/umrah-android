@@ -4,7 +4,7 @@ q=sys.argv[1] if len(sys.argv)>1 else 'draft'
 s=reset(1080,840,24 if q=='draft' else 96)
 if q=='draft': s.render.resolution_percentage=60
 P=palette(); floor(P); kaaba(P); maqam(P); startline(P); lights()
-cam=camera((-23,-66,50),(0,-1.2,-1.2),57)
+cam=camera((-23,-66,50),(0,-1.2,-1.2),54)
 # round path: starts at the start line, counter-clockwise, outside of the Hijr
 pts=[]
 for i in range(121):
