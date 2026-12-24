@@ -49,7 +49,7 @@
     <string name="delete_title">„%1$s“ löschen?</string>
     <string name="delete_body">Das Dokument wird von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen.</string>
     <string name="show_failed">Das Dokument lässt sich nicht anzeigen.</string>
-    <string name="show_exit">Fertig (Entsperren)</string>
+    <string name="show_exit">Fertig</string>
     <string name="page_of">Seite %1$s von %2$s</string>
     <string name="page_of_title">%1$s, Seite %2$s von %3$s</string>
     <string name="back">Zurück</string>

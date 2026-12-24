@@ -49,7 +49,7 @@
     <string name="delete_title">حذف «%1$s»؟</string>
     <string name="delete_body">سيُحذف المستند من هذا الهاتف ولا يمكن التراجع عن ذلك.</string>
     <string name="show_failed">تعذّر عرض المستند.</string>
-    <string name="show_exit">إنهاء (فتح القفل)</string>
+    <string name="show_exit">إنهاء</string>
     <string name="page_of">صفحة %1$s من %2$s</string>
     <string name="page_of_title">%1$s، صفحة %2$s من %3$s</string>
     <string name="back">رجوع</string>

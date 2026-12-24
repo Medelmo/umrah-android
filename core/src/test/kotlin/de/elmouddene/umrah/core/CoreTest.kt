@@ -137,7 +137,20 @@ class CoreTest {
         assertEquals(LockGate.State.LOCKED, g.state)
         g.unlocked(); g.appHidden(0); g.appVisible(59_999); assertEquals(LockGate.State.OPEN, g.state)
         g.appHidden(0); g.appVisible(60_000); assertEquals(LockGate.State.LOCKED, g.state)
-        assertFailsWith<IllegalStateException> { g.startShowing() }
-        g.unlocked(); g.startShowing(); g.appHidden(0); g.appVisible(999_999); assertEquals(LockGate.State.SHOWING, g.state)
+        assertFailsWith<IllegalStateException> { g.startShowing(0) }
+        g.unlocked(); g.startShowing(0); g.appHidden(0); g.appVisible(999_999); assertEquals(LockGate.State.SHOWING, g.state)
+    }
+
+    @Test fun `closing a document soon needs no unlock`() {
+        val g = LockGate(60_000)
+        assertEquals(false, g.stopShowing(0))
+        g.unlocked(); g.startShowing(1_000)
+        // Kurz in einer anderen App gewesen: zaehlt mit, setzt die Frist aber nicht zurueck.
+        g.appHidden(2_000); g.appVisible(30_000)
+        assertEquals(true, g.stopShowing(60_999)); assertEquals(LockGate.State.OPEN, g.state)
+        g.startShowing(100_000)
+        assertEquals(false, g.stopShowing(160_000)); assertEquals(LockGate.State.SHOWING, g.state)
+        g.unlocked(); assertEquals(LockGate.State.OPEN, g.state)
+        g.lock(); assertEquals(false, g.stopShowing(0)); assertEquals(LockGate.State.LOCKED, g.state)
     }
 }

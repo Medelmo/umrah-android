@@ -6,6 +6,8 @@ Private Android-App der Familie (Kotlin, Compose). Läuft vollständig auf dem H
 - `app/`: Oberfläche. Ein Design ist ein Eintrag in `DesignId` (`ui/Design.kt`), es ändert nie Daten oder Bedienung.
 - `art/guide3d/`: Blender-Skripte (Python, `bpy`) für die Bilder des Umrah-Leitfadens. Bilder und Wege in `ScenePaths.kt` gehören zusammen.
 
+Ein gezeigtes Dokument lässt sich 1 Minute lang ohne erneutes Entsperren schließen (`core/LockGate.kt`), danach fragt die App wieder.
+
 Der Umrah-Leitfaden (`core/Guide.kt`) ist auch ohne Entsperren offen, damit der Rundenzähler beim Tawaf erreichbar bleibt.
 
 Dieses Repository ist öffentlich, auch die Protokolle und Ergebnisse der Bauläufe.

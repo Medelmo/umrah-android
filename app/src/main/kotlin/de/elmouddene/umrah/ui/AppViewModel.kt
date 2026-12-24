@@ -243,8 +243,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun show(entry: DocumentEntry) {
         if (gate.state != LockGate.State.OPEN) return
-        gate.startShowing()
+        gate.startShowing(SystemClock.elapsedRealtime())
         _state.update { it.copy(showing = entry, gate = gate.state) }
+    }
+
+    /** Zurueck zur vorherigen Stelle. Liefert false, wenn dafuer erst entsperrt werden muss. */
+    fun closeShown(): Boolean {
+        if (!gate.stopShowing(SystemClock.elapsedRealtime())) return false
+        publishGate(_state.value.deviceSecure)
+        nextIncoming()
+        return true
     }
 
     /** Laedt das gezeigte Dokument. Der Aufrufer schliesst die Quelle. */

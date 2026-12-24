@@ -1,5 +1,6 @@
 package de.elmouddene.umrah
 
+import android.app.Application
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -46,6 +48,7 @@ import de.elmouddene.umrah.core.EntryKind
 import de.elmouddene.umrah.core.EntryType
 import de.elmouddene.umrah.core.Guide
 import de.elmouddene.umrah.core.InfoField
+import de.elmouddene.umrah.core.LockGate
 import de.elmouddene.umrah.core.MimeTypes
 import de.elmouddene.umrah.core.RoundCounter
 import de.elmouddene.umrah.core.Templates
@@ -53,6 +56,8 @@ import de.elmouddene.umrah.core.TripEntry
 import de.elmouddene.umrah.core.itemsOf
 import de.elmouddene.umrah.core.of
 import de.elmouddene.umrah.data.PageSource
+import de.elmouddene.umrah.ui.AppRoot
+import de.elmouddene.umrah.ui.AppViewModel
 import de.elmouddene.umrah.ui.DesignId
 import de.elmouddene.umrah.ui.DetailScreen
 import de.elmouddene.umrah.ui.DocumentsScreen
@@ -72,6 +77,7 @@ import de.elmouddene.umrah.ui.SettingsScreen
 import de.elmouddene.umrah.ui.ShowScreen
 import de.elmouddene.umrah.ui.Tab
 import de.elmouddene.umrah.ui.Tabs
+import de.elmouddene.umrah.ui.UiState
 import de.elmouddene.umrah.ui.UmrahTheme
 import java.io.File
 import java.time.Instant
@@ -247,14 +253,36 @@ class ScreensTest {
     }
 
     @OptIn(ExperimentalTestApi::class)
-    @Test fun showModeRendersPdfAndOnlyExitIsUnlock() {
+    @Test fun showModeRendersPdfAndExits() {
         var exits = 0
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         rule.setContent { Stage("de", DesignId.MEKKA, true) { ShowScreen(sampleDe[0], { exits++ }) { PageSource.open(app, samplePdf(), MimeTypes.PDF) } } }
         rule.waitUntilAtLeastOneExists(hasContentDescription("Bordkarte Hinflug, Seite 1 von 2"), 10_000)
         rule.onNodeWithText("Seite 1 von 2").assertIsDisplayed()
         shot("show-de")
-        rule.onNodeWithText("Fertig (Entsperren)").performClick()
+        rule.onNodeWithText("Fertig").performClick()
         assertEquals(1, exits)
+    }
+
+    /** Dokument auf und zu, von einer gescrollten Stelle aus: Danach ist man wieder genau dort. Dasselbe nach der Sperre und nach einem anderen Reiter. */
+    @Test fun closingDocumentReturnsToSamePlace() {
+        val docs = (1..40).map { doc(it, "Dokument $it", "Papa", DocCategory.OTHER) }
+        var s by mutableStateOf(UiState(gate = LockGate.State.OPEN, vaultReady = true, documents = docs, entries = trip))
+        val vm = AppViewModel(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application)
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { AppRoot(s, vm, {}, {}, {}, {}) } }
+        rule.onNode(hasText("Dokumente") and hasClickAction()).performClick()
+        rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Dokument 30"))
+        rule.onNodeWithText("Dokument 30").assertIsDisplayed()
+        s = s.copy(gate = LockGate.State.SHOWING, showing = docs[29])
+        rule.onNodeWithText("Fertig").assertIsDisplayed()
+        s = s.copy(gate = LockGate.State.OPEN, showing = null)
+        rule.onNodeWithText("Dokument 30").assertIsDisplayed()
+        s = s.copy(gate = LockGate.State.LOCKED)
+        rule.onAllNodesWithText("Dokument 30").assertCountEquals(0)
+        s = s.copy(gate = LockGate.State.OPEN)
+        rule.onNodeWithText("Dokument 30").assertIsDisplayed()
+        rule.onNode(hasText("Listen") and hasClickAction()).performClick()
+        rule.onNode(hasText("Dokumente") and hasClickAction()).performClick()
+        rule.onNodeWithText("Dokument 30").assertIsDisplayed()
     }
 }

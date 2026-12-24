@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,13 @@ fun AppRoot(
     fun edit(e: TripEntry) { editEntry = TripCodec.encode(listOf(e)) }
     fun create(kind: EntryKind) = edit(newEntry(kind, s.entries))
     var guideStep by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Merkt sich je Bildschirm, wo man war (gescrollt, gesucht, gefiltert), auch hinter einem Dokument oder der Sperre.
+    val places = rememberSaveableStateHolder()
+    LaunchedEffect(detail) { if (detail == null) places.removeState("detail") }
+    LaunchedEffect(openList) { if (openList == null) places.removeState("list") }
+    LaunchedEffect(emergency) { if (!emergency) places.removeState("emergency") }
+    LaunchedEffect(notes) { if (!notes) places.removeState("notes") }
+    LaunchedEffect(settings) { if (!settings) places.removeState("settings") }
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
     val pickImport = rememberImport(s.vaultReady && s.gate == LockGate.State.OPEN, vm::needsPassword, vm::importFrom)
@@ -80,7 +88,7 @@ fun AppRoot(
                 LockScreen(stringResource(R.string.app_name), stringResource(R.string.locked_body), stringResource(R.string.unlock), onGuide = { guide = true }, onEmergency = { emergency = true }, onAction = onUnlock)
                 LaunchedEffect(Unit) { onUnlock() }
             }
-            s.showing != null -> ShowScreen(s.showing, onExit = onUnlock) { vm.openPages(s.showing) }
+            s.showing != null -> ShowScreen(s.showing, onExit = { if (!vm.closeShown()) onUnlock() }) { vm.openPages(s.showing) }
             s.vaultBroken -> BrokenScreen(vm::restartVault)
             !s.vaultReady -> Unit
             s.draft != null -> {
@@ -102,7 +110,7 @@ fun AppRoot(
             }
             settings -> {
                 BackHandler { settings = false }
-                SettingsScreen(s.design, vm::setDesign, onBack = { settings = false }, onLock = vm::lockNow, onExport = vm::exportTo, onImport = pickImport)
+                places.SaveableStateProvider("settings") { SettingsScreen(s.design, vm::setDesign, onBack = { settings = false }, onLock = vm::lockNow, onExport = vm::exportTo, onImport = pickImport) }
             }
             editEntry != null -> TripCodec.decode(editEntry).firstOrNull()?.let { e ->
                 val isNew = s.entries.none { it.id == e.id }
@@ -116,36 +124,38 @@ fun AppRoot(
             detail != null && s.entries.any { it.id == detail && !it.deleted } -> {
                 val e = s.entries.first { it.id == detail }
                 BackHandler { detail = null }
-                DetailScreen(e, s.documents, { detail = null }, { edit(e) }, vm::show, vm::save)
+                places.SaveableStateProvider("detail") { DetailScreen(e, s.documents, { detail = null }, { edit(e) }, vm::show, vm::save) }
             }
             emergency -> {
                 BackHandler { emergency = false }
-                EmergencyScreen(s.entries.of(EntryKind.CONTACT), { emergency = false }, ::edit) { create(EntryKind.CONTACT) }
+                places.SaveableStateProvider("emergency") { EmergencyScreen(s.entries.of(EntryKind.CONTACT), { emergency = false }, ::edit) { create(EntryKind.CONTACT) } }
             }
             notes -> {
                 BackHandler { notes = false }
-                NotesScreen(s.entries, { notes = false }, ::edit) { create(EntryKind.NOTE) }
+                places.SaveableStateProvider("notes") { NotesScreen(s.entries, { notes = false }, ::edit) { create(EntryKind.NOTE) } }
             }
             openList != null && s.entries.any { it.id == openList && !it.deleted } -> {
                 BackHandler { openList = null }
-                ListScreen(s.entries.first { it.id == openList }, s.entries, { openList = null }, vm::save, ::edit)
+                places.SaveableStateProvider("list") { ListScreen(s.entries.first { it.id == openList }, s.entries, { openList = null }, vm::save, ::edit) }
             }
             else -> {
                 BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
                 Tabs(tab, { tab = it }) {
-                    when (it) {
-                        Tab.TODAY -> HomeScreen(
-                            s.entries, s.documents, rememberNow(), vm::show, { detail = it.id }, vm::save, { openList = it }, { guide = true }, { emergency = true }, pickImport,
-                        ) { create(EntryKind.PLAN) }
-                        Tab.PLAN -> PlanScreen(s.entries, LocalDate.now(), { detail = it.id }, vm::save) { create(EntryKind.PLAN) }
-                        Tab.DOCUMENTS -> DocumentsScreen(
-                            s.documents, onShow = vm::show, onEdit = { editing = it.id }, onPin = { vm.update(it.copy(pinned = !it.pinned)) },
-                            onPickFiles = onPickFiles, onTakePhoto = onTakePhoto,
-                        )
-                        Tab.LISTS -> ListsScreen(s.entries, { openList = it }) { create(EntryKind.LIST) }
-                        Tab.FAMILY -> FamilyScreen(
-                            s.entries, s.documents, vm::show, { detail = it.id }, ::edit, ::create, { emergency = true }, { notes = true }, { guide = true }, { settings = true },
-                        )
+                    places.SaveableStateProvider(it) {
+                        when (it) {
+                            Tab.TODAY -> HomeScreen(
+                                s.entries, s.documents, rememberNow(), vm::show, { detail = it.id }, vm::save, { openList = it }, { guide = true }, { emergency = true }, pickImport,
+                            ) { create(EntryKind.PLAN) }
+                            Tab.PLAN -> PlanScreen(s.entries, LocalDate.now(), { detail = it.id }, vm::save) { create(EntryKind.PLAN) }
+                            Tab.DOCUMENTS -> DocumentsScreen(
+                                s.documents, onShow = vm::show, onEdit = { editing = it.id }, onPin = { vm.update(it.copy(pinned = !it.pinned)) },
+                                onPickFiles = onPickFiles, onTakePhoto = onTakePhoto,
+                            )
+                            Tab.LISTS -> ListsScreen(s.entries, { openList = it }) { create(EntryKind.LIST) }
+                            Tab.FAMILY -> FamilyScreen(
+                                s.entries, s.documents, vm::show, { detail = it.id }, ::edit, ::create, { emergency = true }, { notes = true }, { guide = true }, { settings = true },
+                            )
+                        }
                     }
                 }
             }

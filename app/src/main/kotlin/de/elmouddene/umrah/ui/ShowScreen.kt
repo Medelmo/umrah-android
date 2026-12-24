@@ -64,7 +64,7 @@ private sealed interface Load {
     data class Ready(val pages: PageSource, val lock: Mutex) : Load
 }
 
-/** Zeigt genau ein Dokument, hell und gross. Der einzige Weg zurueck fuehrt ueber das Entsperren. */
+/** Zeigt genau ein Dokument, hell und gross. Ob der Weg zurueck ein Entsperren braucht, entscheidet [onExit]. */
 @Composable
 fun ShowScreen(doc: DocumentEntry, onExit: () -> Unit, open: suspend () -> PageSource) {
     BackHandler(onBack = onExit)
