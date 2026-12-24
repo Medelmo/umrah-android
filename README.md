@@ -22,3 +22,9 @@ Entsperren prüft `BiometricPrompt` getrennt. Google-Backup ist aus. Umzug und R
 
 `./gradlew :core:test :app:assembleDebug`. Die Testfassung heißt `de.elmouddene.umrah.test` und ist nur für Musterdaten gedacht.
 Die echte Fassung braucht den Release-Schlüssel (`signing/keystore.properties` oder GitHub-Secrets) und kommt über den ElMouddene-AppStore.
+
+## Veröffentlichung
+
+Jeder Push auf `main` durchläuft erst alle Tests. Enthält er `feat:` oder `fix:`, entsteht eine neue Version mit signierter APK am
+GitHub-Release, die der Familien-AppStore übernimmt. Das Zertifikat ist in `config/release-cert.sha256` festgelegt, eine andere Signatur
+bricht den Ablauf ab. Schlüssel und Passwort liegen nie im Repository.
