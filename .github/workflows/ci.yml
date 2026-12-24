@@ -35,9 +35,13 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
-            app/build/outputs/apk/debug/*.apk
           if-no-files-found: ignore
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          retention-days: 14
 
   device:
     name: Emulator tests & screenshots
@@ -72,6 +76,20 @@ jobs:
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           adb shell am instrument -w de.elmouddene.umrah.test.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           grep -q '^OK (' result.txt
+      - name: Real app start and unlock
+        run: |
+          P=de.elmouddene.umrah.test
+          texts() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -oE ' text="[^"]+"' | tr '\n' ' '; echo; }
+          adb logcat -c
+          adb shell locksettings set-pin 1234
+          adb shell am start -W -n $P/de.elmouddene.umrah.ui.MainActivity
+          sleep 4; echo "SMOKE locked: $(texts)"
+          adb shell input text 1234; adb shell input keyevent 66
+          sleep 5; T="$(texts)"; echo "SMOKE unlocked: $T"
+          adb shell input keyevent 3; sleep 2
+          adb logcat -d -s AndroidRuntime:E | tail -40
+          echo "$T" | grep -q 'Noch keine Dokumente'
+          ! adb logcat -d -s AndroidRuntime:E | grep -q "$P"
       - name: Pull screenshots
         if: always()
         run: |

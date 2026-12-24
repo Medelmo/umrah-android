@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -107,7 +108,10 @@ fun UmrahTheme(design: DesignId, dark: Boolean = isSystemInDarkTheme(), content:
         )
     }
     CompositionLocalProvider(LocalPalette provides c, LocalDesignId provides design) {
-        MaterialTheme(colorScheme = scheme, shapes = shapes, typography = type, content = content)
+        MaterialTheme(colorScheme = scheme, shapes = shapes, typography = type) {
+            // Ohne das waeren Texte und Symbole ausserhalb von Karten immer schwarz, auch im Dunkelmodus.
+            CompositionLocalProvider(LocalContentColor provides c.ink, content = content)
+        }
     }
 }
 
