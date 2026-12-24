@@ -7,6 +7,7 @@ Private Android-App der Familie (Kotlin, Compose). Läuft vollständig auf dem H
 - `art/guide3d/`: Blender-Skripte (Python, `bpy`) für die Bilder des Umrah-Leitfadens. Bilder und Wege in `ScenePaths.kt` gehören zusammen.
 
 Ein gezeigtes Dokument lässt sich 1 Minute lang ohne erneutes Entsperren schließen (`core/LockGate.kt`), danach fragt die App wieder.
+Ausweis-, Visum- und Policennummern sowie alles zur Gesundheit sind verdeckt, bis man auf das Auge tippt (`core/Secrets.kt`). Freigegebene Notfallkarten bleiben auch gesperrt lesbar.
 
 Der Umrah-Leitfaden (`core/Guide.kt`) ist auch ohne Entsperren offen, damit der Rundenzähler beim Tawaf erreichbar bleibt.
 
