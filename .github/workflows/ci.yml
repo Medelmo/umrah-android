@@ -59,7 +59,7 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          echo no | "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager create avd -n t -k 'system-images;android-34;default;x86_64' -d pixel_6
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k 'system-images;android-34;default;x86_64' -d pixel_6
           nohup emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
