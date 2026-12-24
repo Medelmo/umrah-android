@@ -17,8 +17,10 @@ import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.DocumentTooLargeException
 import de.elmouddene.umrah.core.DocumentVault
 import de.elmouddene.umrah.core.EntryKind
+import de.elmouddene.umrah.core.ImportBundle
 import de.elmouddene.umrah.core.LockGate
 import de.elmouddene.umrah.core.MimeTypes
+import de.elmouddene.umrah.core.NameGuess
 import de.elmouddene.umrah.core.ReservePackage
 import de.elmouddene.umrah.core.RoundCounter
 import de.elmouddene.umrah.core.Templates
@@ -44,7 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Eine gepruefte Datei, die noch Titel und Person bekommt. */
-class Draft(val bytes: ByteArray, val mimeType: String, val suggestedTitle: String)
+class Draft(val bytes: ByteArray, val mimeType: String, val guess: NameGuess)
 
 data class Message(@param:StringRes val text: Int, val args: List<Any> = emptyList())
 
@@ -55,6 +57,8 @@ data class UiState(
     val vaultBroken: Boolean = false,
     val documents: List<DocumentEntry> = emptyList(),
     val draft: Draft? = null,
+    /** Dateien, die nach dem Entwurf noch dran sind. */
+    val waiting: Int = 0,
     val showing: DocumentEntry? = null,
     val busy: Boolean = false,
     val design: DesignId = DesignId.DEFAULT,
@@ -72,6 +76,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val gate = LockGate()
     private var vault: DocumentVault? = null
     private val incoming = ArrayDeque<Uri>()
+    private var saveAll = false
 
     private val _state = MutableStateFlow(
         UiState(
@@ -85,7 +90,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Zieldatei der Kamera. Liegt nur bis zum Import im Cache. */
     val cameraFile = File(app.cacheDir, "camera/photo.jpg")
 
-    init { cameraFile.delete() }
+    init { cameraFile.delete(); File(app.cacheDir, "import").deleteRecursively() }
 
     // --- Sperre ---
 
@@ -137,11 +142,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun nextIncoming() {
         val s = _state.value
         if (vault == null || s.draft != null || s.busy || gate.state != LockGate.State.OPEN) return
-        val uri = incoming.removeFirstOrNull() ?: return
+        val uri = incoming.removeFirstOrNull() ?: run { saveAll = false; return }
         work {
             try {
                 val draft = withContext(Dispatchers.IO) { readDraft(uri) }
-                _state.update { it.copy(draft = draft) }
+                val g = draft.guess
+                if (saveAll && g.title.isNotBlank()) {
+                    withContext(Dispatchers.IO) { vault?.add(draft.bytes, g.title, g.person, g.category, g.note) }
+                    _state.update { it.copy(documents = vault?.documents.orEmpty()) }
+                } else _state.update { it.copy(draft = draft, waiting = incoming.size) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -174,12 +183,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (c.moveToFirst()) c.getString(0) else null
             }
         }.getOrNull().orEmpty()
-        return Draft(bytes, mime, name.substringBeforeLast('.').replace('_', ' ').trim())
+        return Draft(bytes, mime, NameGuess.of(name, ImportBundle.persons(_state.value.documents, _state.value.entries)))
     }
 
-    fun saveDraft(title: String, person: String, category: DocCategory, note: String) {
+    /** [all] uebernimmt auch die wartenden Dateien mit ihren Vorschlaegen, ohne weiter zu fragen. */
+    fun saveDraft(v: EditValues, all: Boolean = false) {
         val d = _state.value.draft ?: return
-        change({ add(d.bytes, title, person, category, note) }) { _state.update { it.copy(draft = null) } }
+        change({ add(d.bytes, v.title, v.person, v.category, v.note) }) { saveAll = all; _state.update { it.copy(draft = null) } }
     }
 
     fun discardDraft() { _state.update { it.copy(draft = null) }; nextIncoming() }
@@ -264,14 +274,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Eine ZIP nur mit Scans braucht kein Passwort. Bei allem anderen fragen, der Import meldet dann genau, was nicht stimmt. */
+    suspend fun needsPassword(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        runCatching { ImportBundle.kind { getApplication<Application>().contentResolver.openInputStream(uri) ?: throw IOException("no stream") } }.getOrNull()
+            .let { it == ImportBundle.Kind.PACKAGE || it == ImportBundle.Kind.ZIP_WITH_PACKAGE }
+    }
+
     fun importFrom(uri: Uri, password: CharArray) = work {
         val v = vault ?: return@work
         val resolver = getApplication<Application>().contentResolver
         try {
             val r = withContext(Dispatchers.IO) {
-                ReservePackage.import(v, password) { resolver.openInputStream(uri) ?: throw IOException("no stream") }
+                ImportBundle.import(v, password, File(getApplication<Application>().cacheDir, "import")) { resolver.openInputStream(uri) ?: throw IOException("no stream") }
             }
-            say(R.string.msg_imported, r.total, r.changed, r.entries)
+            if (r.documents == 0 && r.entries == 0) say(R.string.msg_nothing_found) else say(R.string.msg_imported, r.documents, r.changed, r.entries)
         } catch (e: CancellationException) {
             throw e
         } catch (e: WrongPasswordException) {

@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,12 +35,17 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
+import de.elmouddene.umrah.core.City
 import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.EntryKind
+import de.elmouddene.umrah.core.EntryType
 import de.elmouddene.umrah.core.Guide
+import de.elmouddene.umrah.core.InfoField
 import de.elmouddene.umrah.core.MimeTypes
 import de.elmouddene.umrah.core.RoundCounter
 import de.elmouddene.umrah.core.Templates
@@ -48,25 +54,27 @@ import de.elmouddene.umrah.core.itemsOf
 import de.elmouddene.umrah.core.of
 import de.elmouddene.umrah.data.PageSource
 import de.elmouddene.umrah.ui.DesignId
+import de.elmouddene.umrah.ui.DetailScreen
 import de.elmouddene.umrah.ui.DocumentsScreen
 import de.elmouddene.umrah.ui.EditScreen
 import de.elmouddene.umrah.ui.EditValues
 import de.elmouddene.umrah.ui.EmergencyScreen
 import de.elmouddene.umrah.ui.EntryEditScreen
+import de.elmouddene.umrah.ui.FamilyScreen
 import de.elmouddene.umrah.ui.GuideScreen
+import de.elmouddene.umrah.ui.HomeScreen
 import de.elmouddene.umrah.ui.ListScreen
 import de.elmouddene.umrah.ui.ListsScreen
 import de.elmouddene.umrah.ui.LockScreen
-import de.elmouddene.umrah.ui.MoreScreen
 import de.elmouddene.umrah.ui.NotesScreen
 import de.elmouddene.umrah.ui.PlanScreen
 import de.elmouddene.umrah.ui.SettingsScreen
 import de.elmouddene.umrah.ui.ShowScreen
 import de.elmouddene.umrah.ui.Tab
 import de.elmouddene.umrah.ui.Tabs
-import de.elmouddene.umrah.ui.TodayScreen
 import de.elmouddene.umrah.ui.UmrahTheme
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -86,6 +94,18 @@ private val sampleAr = listOf(
     doc(3, "تأشيرة", "الطفل 1", DocCategory.IDENTITY), doc(4, "فندق مكة", "الجميع", DocCategory.STAY),
 )
 
+private fun plan(id: String, t: String, type: EntryType, d: String, h: String = "", city: City? = null, end: String = "", endT: String = "", from: String = "", to: String = "", text: String = "", f: List<InfoField> = emptyList(), dd: List<String> = emptyList(), done: Boolean = false) =
+    TripEntry(id, EntryKind.PLAN, title = t, date = d, time = h, type = type.name, city = city?.name ?: "", endDate = end, endTime = endT, from = from, to = to, text = text, fields = f, docs = dd, done = done)
+private val trip = Templates.entries.map { if (it.id in setOf("tpl-docs-1", "tpl-docs-2")) it.copy(done = true) else it } + listOf(
+    plan("t0", "Hilfe am Bahnhof anmelden", EntryType.TASK, "2030-04-25"),
+    plan("p1", "Zug zum Flughafen", EntryType.TRAIN, "2030-05-01", "08:18", City.BAMBERG, from = "Bamberg", to = "München", endT = "10:42", text = "Gleis 1, 20 Minuten vorher da sein", f = listOf(InfoField("Wagen", "7, Plätze 31 bis 34"))),
+    plan("p2", "Flug nach Dschidda", EntryType.FLIGHT, "2030-05-01", "15:10", City.MUNICH, from = "MUC", to = "JED", endT = "22:25", f = listOf(InfoField("Flugnummer", "XX 000", icon = "flight"), InfoField("Buchungscode", "ABC123", icon = "ticket"), InfoField("Hilfe am Flughafen", "", "Bestätigung fehlt noch", "wheelchair", true)), dd = listOf("1")),
+    plan("p3", "Hotel Beispiel Mekka", EntryType.HOTEL, "2030-05-02", "01:00", City.MAKKAH, end = "2030-05-06", text = "Zimmer mit 4 Betten"), plan("p4", "Umrah", EntryType.MOSQUE, "2030-05-02", "10:00", City.MAKKAH, text = "Leitfaden mitnehmen"),
+    plan("p5", "Zug nach Medina", EntryType.TRAIN, "2030-05-06", "14:00", City.MADINAH, from = "Mekka", to = "Medina", endT = "16:20"), plan("p6", "Rückflug", EntryType.FLIGHT, "2030-05-10", "09:40", City.BAMBERG, from = "JED", to = "MUC", endT = "13:30"),
+    TripEntry("m1", EntryKind.PERSON, title = "Papa", rank = 0, fields = listOf(InfoField("Reisepass", "X0000001", "gültig bis 01.05.2034", "id"), InfoField("Visum", "6000000000", "mehrfache Einreise", "globe"), InfoField("Versicherung", "E000000000", "Tag und Nacht erreichbar", "shield"), InfoField("Allergien", "Keine bekannt", icon = "heart"), InfoField("Hausarzt", "+49 951 000000", "Praxis Beispiel", "phone"), InfoField("Blutgruppe", icon = "blood", open = true))),
+    TripEntry("m2", EntryKind.PERSON, title = "Mama", rank = 1), TripEntry("m3", EntryKind.PERSON, title = "Kind 1", rank = 2), TripEntry("m4", EntryKind.PERSON, title = "Kind 2", rank = 3),
+    TripEntry("i1", EntryKind.INFO, title = "Unsere Wohnung", type = "HOME", text = "Adresse, Strom, Schlüssel"), TripEntry("i2", EntryKind.INFO, title = "Internet in Saudi-Arabien", type = "PHONE", text = "eSIM und Tarife"),
+    TripEntry("n1", EntryKind.NOTE, title = "Treffpunkt", text = "Vor Tor 79, bei der Uhr"), TripEntry("c1", EntryKind.CONTACT, title = "Hotel Beispiel", text = "فندق المثال، شارع المثال، مكة المكرمة", phone = "+966 12 000 0000", public = true))
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
 
@@ -112,24 +132,24 @@ class ScreensTest {
         DocumentsScreen(docs, onShow, {}, {}, {}, {})
 
     @Test fun allDesigns() {
-        var step by mutableStateOf(Triple("de", DesignId.MARMOR, false))
+        var step by mutableStateOf(Triple("de", DesignId.MEKKA, false))
         rule.setContent { Stage(step.first, step.second, step.third) { Documents(if (step.first == "de") sampleDe else sampleAr) } }
         DesignId.entries.forEach { d ->
             listOf(false, true).forEach { dark -> step = Triple("de", d, dark); shot("docs-de-${d.name.lowercase()}-${if (dark) "dark" else "light"}") }
         }
-        step = Triple("ar", DesignId.MARMOR, false); shot("docs-ar-marmor-light")
-        step = Triple("ar", DesignId.BOGEN, true); shot("docs-ar-bogen-dark")
+        step = Triple("ar", DesignId.MEKKA, false); shot("docs-ar-mekka-light")
+        step = Triple("ar", DesignId.LATERNEN, true); shot("docs-ar-laternen-dark")
     }
 
     @Test fun otherScreens() {
         var step by mutableStateOf("empty" to "de")
         rule.setContent {
-            Stage(step.second, DesignId.MARMOR, false) {
+            Stage(step.second, DesignId.MEKKA, false) {
                 when (step.first) {
                     "empty" -> Documents(emptyList())
-                    "edit" -> EditScreen("Dokument bearbeiten", EditValues("Visum", "Kind 1", DocCategory.IDENTITY), listOf("Mama", "Papa", "Kind 1"), {}, {}, {})
-                    "settings" -> SettingsScreen(DesignId.MARMOR, 3, {}, {}, {}, { _, _ -> }, { _, _ -> })
-                    else -> LockScreen("Umrah", "Deine Dokumente sind gesperrt.", "Entsperren") {}
+                    "edit" -> EditScreen("Dokument bearbeiten", EditValues("Visum", "Kind 1", DocCategory.IDENTITY), listOf("Mama", "Papa", "Kind 1"), {}, {}, waiting = 12, onSaveAll = {})
+                    "settings" -> SettingsScreen(DesignId.MEKKA, {}, {}, {}, { _, _ -> }, {})
+                    else -> LockScreen("Umrah", "Deine Dokumente sind gesperrt.", "Entsperren", {}, {}) {}
                 }
             }
         }
@@ -139,13 +159,13 @@ class ScreensTest {
 
     @Test fun guideShowsEveryStepInBothLanguages() {
         var step by mutableStateOf<Pair<Int?, String>>(null to "de")
-        rule.setContent { Stage(step.second, DesignId.MARMOR, false) { GuideScreen(step.first, RoundCounter(3), RoundCounter(1), {}, {}, {}) } }
+        rule.setContent { Stage(step.second, DesignId.MEKKA, false) { GuideScreen(step.first, RoundCounter(3), RoundCounter(1), {}, {}, {}) } }
         listOf("de", "ar").forEach { lang -> (listOf(null) + Guide.steps.indices).forEach { i -> step = i to lang; shot("guide-$lang-${i?.plus(1) ?: 0}") } }
     }
 
     @Test fun counterCountsToSevenAndStops() {
         var count by mutableStateOf(RoundCounter())
-        rule.setContent { Stage("de", DesignId.MARMOR, false) { GuideScreen(3, count, RoundCounter(), {}, { count = it }, {}) } }
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { GuideScreen(3, count, RoundCounter(), {}, { count = it }, {}) } }
         repeat(RoundCounter.TOTAL) { rule.onNodeWithText("Runde fertig").performScrollTo().performClick() }
         assertEquals(RoundCounter(7), count)
         rule.onAllNodesWithText("Runde fertig").assertCountEquals(0)
@@ -153,41 +173,54 @@ class ScreensTest {
         assertEquals(RoundCounter(6), count)
     }
 
-    private val trip = Templates.entries.map { if (it.id in setOf("tpl-docs-1", "tpl-docs-2")) it.copy(done = true) else it } + listOf(
-        TripEntry("p1", EntryKind.PLAN, title = "Zug zum Flughafen", date = "2030-05-01", time = "08:15", place = "Hauptbahnhof", text = "Gleis 1, 20 Minuten vorher da sein"),
-        TripEntry("p2", EntryKind.PLAN, title = "Abflug", date = "2030-05-01", time = "15:00", done = true), TripEntry("p3", EntryKind.PLAN, title = "Hotel Beispiel", date = "2030-05-02"),
-        TripEntry("p4", EntryKind.PLAN, title = "Besuch im Museum"),
-        TripEntry("n1", EntryKind.NOTE, title = "Treffpunkt", text = "Vor Tor 79, bei der Uhr"),
-        TripEntry("c1", EntryKind.CONTACT, title = "Hotel Beispiel", text = "فندق المثال، شارع المثال، مكة المكرمة", phone = "+966 12 000 0000", public = true),
-    )
     private val day = LocalDate.of(2030, 5, 1)
+    private val before = Instant.parse("2030-04-05T10:20:00Z")
+    private val evening = Instant.parse("2030-05-03T17:10:00Z")
+    private val noon = Instant.parse("2030-05-03T08:10:00Z")
+
+    @Composable
+    private fun Home(entries: List<TripEntry>, docs: List<DocumentEntry>, now: Instant, onSave: (TripEntry) -> Unit) =
+        Tabs(Tab.TODAY, {}) { HomeScreen(entries, docs, now, {}, {}, onSave, {}, {}, {}, {}) {} }
 
     @Composable
     private fun Trip(name: String, entries: List<TripEntry>, onSave: (TripEntry) -> Unit = {}) = when (name) {
-        "today" -> Tabs(Tab.TODAY, {}) { TodayScreen(entries, sampleDe, day, {}, {}, onSave, {}, {}, {}, {}) }
-        "today-empty" -> Tabs(Tab.TODAY, {}) { TodayScreen(Templates.entries, emptyList(), day, {}, {}, onSave, {}, {}, {}, {}) }
+        "today" -> Home(entries, sampleDe, before, onSave)
+        "today-evening" -> Home(entries, sampleDe, evening, onSave)
+        "today-noon" -> Home(entries, sampleDe, noon, onSave)
+        "today-empty" -> Home(Templates.entries, emptyList(), before, onSave)
+        "detail" -> DetailScreen(entries.first { it.id == "p2" }, sampleDe, {}, {}, {}, onSave)
         "plan" -> Tabs(Tab.PLAN, {}) { PlanScreen(entries, day, {}, onSave) {} }
         "lists" -> Tabs(Tab.LISTS, {}) { ListsScreen(entries, {}) {} }
         "list" -> ListScreen(entries.first { it.id == "tpl-docs" }, entries, {}, onSave, {})
-        "more" -> Tabs(Tab.MORE, {}) { MoreScreen({}, {}, {}, {}) }
+        "family" -> Tabs(Tab.FAMILY, {}) { FamilyScreen(entries, sampleDe, {}, {}, {}, {}, {}, {}, {}, {}) }
         "notes" -> NotesScreen(entries, {}, {}) {}
         "sos" -> EmergencyScreen(entries.of(EntryKind.CONTACT), {}, {}) {}
         "sos-locked" -> EmergencyScreen(emptyList(), {})
-        "edit-plan" -> EntryEditScreen(entries.first { it.id == "p1" }, false, onSave, {}, {})
+        "edit-plan" -> EntryEditScreen(entries.first { it.id == "p2" }, false, onSave, {}, {})
         else -> EntryEditScreen(entries.first { it.id == "c1" }, false, onSave, {}, {})
     }
 
     @Test fun tripScreens() {
-        var step by mutableStateOf(Triple("today", "de", DesignId.MARMOR to false))
+        var step by mutableStateOf(Triple("today", "de", DesignId.MEKKA to false))
         rule.setContent { Stage(step.second, step.third.first, step.third.second) { Trip(step.first, trip) } }
-        listOf("today", "today-empty", "plan", "lists", "list", "more", "notes", "sos", "sos-locked", "edit-plan", "edit-contact").forEach { step = Triple(it, "de", DesignId.MARMOR to false); shot("trip-$it-de") }
-        listOf("today", "plan", "lists", "list", "sos", "edit-plan").forEach { step = Triple(it, "ar", DesignId.MARMOR to false); shot("trip-$it-ar") }
-        listOf(DesignId.BOGEN to true, DesignId.STAPEL to true, DesignId.FAHRPLAN to false).forEach { step = Triple("today", "de", it); shot("trip-today-de-${it.first.name.lowercase()}") }
+        listOf("today", "today-empty", "plan", "detail", "lists", "list", "family", "notes", "sos", "sos-locked", "edit-plan", "edit-contact").forEach { step = Triple(it, "de", DesignId.MEKKA to false); shot("trip-$it-de") }
+        listOf("today", "plan", "detail", "lists", "family", "sos").forEach { step = Triple(it, "ar", DesignId.MEKKA to false); shot("trip-$it-ar") }
+        listOf(
+            "today-evening" to (DesignId.MEDINA to true), "today" to (DesignId.FES to false), "today-noon" to (DesignId.WUESTE to false), "today" to (DesignId.LATERNEN to true),
+            "today-evening" to (DesignId.MEKKA to true), "plan" to (DesignId.FES to false), "family" to (DesignId.MEDINA to false), "lists" to (DesignId.LATERNEN to true), "detail" to (DesignId.WUESTE to true),
+        ).forEach { (screen, look) -> step = Triple(screen, "de", look); shot("trip-$screen-de-${look.first.name.lowercase()}-${if (look.second) "dark" else "light"}") }
+    }
+
+    /** Der Rest der langen Seiten, den ein einzelnes Bild nicht zeigt. */
+    @Test fun longScreensScrolled() {
+        var step by mutableStateOf("today")
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { Trip(step, trip) } }
+        listOf("today", "family").forEach { step = it; rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) }; shot("trip-$it-de-scrolled") }
     }
 
     @Test fun listTicksAddsAndKeepsTemplates() {
         var entries by mutableStateOf(Templates.entries)
-        rule.setContent { Stage("de", DesignId.MARMOR, false) { Trip("list", entries) { e -> entries = entries.filterNot { it.id == e.id } + e } } }
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { Trip("list", entries) { e -> entries = entries.filterNot { it.id == e.id } + e } } }
         rule.onNodeWithText("Reisepässe").performClick()
         assertEquals(true, entries.first { it.id == "tpl-docs-1" }.done)
         rule.onNodeWithText("Neuer Punkt").performTextInput("Ladekabel")
@@ -196,7 +229,7 @@ class ScreensTest {
     }
 
     @Test fun bigCardOpensAndCloses() {
-        rule.setContent { Stage("de", DesignId.MARMOR, false) { Trip("sos", trip) } }
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { Trip("sos", trip) } }
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Groß zeigen"))
         rule.onNodeWithText("Groß zeigen").performClick()
         shot("trip-big-de")
@@ -206,7 +239,7 @@ class ScreensTest {
 
     @Test fun searchFindsAndTapShows() {
         var opened: DocumentEntry? = null
-        rule.setContent { Stage("de", DesignId.MARMOR, false) { Documents(sampleDe) { opened = it } } }
+        rule.setContent { Stage("de", DesignId.MEKKA, false) { Documents(sampleDe) { opened = it } } }
         rule.onNodeWithText("Suchen, z. B. Visum").performTextInput("ausweise kind")
         rule.onAllNodesWithText("Reisepass").assertCountEquals(0)
         rule.onNodeWithText("Visum").performClick()
@@ -217,7 +250,7 @@ class ScreensTest {
     @Test fun showModeRendersPdfAndOnlyExitIsUnlock() {
         var exits = 0
         val app = InstrumentationRegistry.getInstrumentation().targetContext
-        rule.setContent { Stage("de", DesignId.MARMOR, true) { ShowScreen(sampleDe[0], { exits++ }) { PageSource.open(app, samplePdf(), MimeTypes.PDF) } } }
+        rule.setContent { Stage("de", DesignId.MEKKA, true) { ShowScreen(sampleDe[0], { exits++ }) { PageSource.open(app, samplePdf(), MimeTypes.PDF) } } }
         rule.waitUntilAtLeastOneExists(hasContentDescription("Bordkarte Hinflug, Seite 1 von 2"), 10_000)
         rule.onNodeWithText("Seite 1 von 2").assertIsDisplayed()
         shot("show-de")

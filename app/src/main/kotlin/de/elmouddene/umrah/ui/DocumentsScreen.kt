@@ -15,24 +15,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -53,14 +46,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.elmouddene.umrah.R
 import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.DocumentSearch
-import de.elmouddene.umrah.core.GuideScene
-
-fun Modifier.touch() = heightIn(min = 52.dp)
 
 @get:StringRes
 val DocCategory.label: Int
@@ -90,55 +81,38 @@ fun DocumentsScreen(
         DocumentSearch.filter(documents, query, activePerson, category) { context.getString(it.category.label) }
     }
 
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        LazyColumn(
-            Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            item(key = "head") {
-                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.documents), Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
-                }
-            }
-            item(key = "band") { SignatureBand() }
-            if (documents.isEmpty()) {
-                item(key = "empty") { EmptyState(onPickFiles, onTakePhoto) }
-                return@LazyColumn
-            }
-            item(key = "search") {
-                OutlinedTextField(
-                    query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = if (query.isEmpty()) null else {
-                        { IconButton({ query = "" }) { Icon(Icons.Default.Clear, stringResource(R.string.clear_search)) } }
-                    },
-                )
-            }
-            item(key = "filters") {
-                Column {
-                    val used = documents.map { it.category }.distinct().sorted()
-                    if (used.size > 1) ChipRow {
-                        Chip(stringResource(R.string.all), category == null) { category = null }
-                        used.forEach { c -> Chip(stringResource(c.label), category == c) { category = if (category == c) null else c } }
-                    }
-                    if (persons.size > 1) ChipRow {
-                        persons.forEach { p -> Chip(p, activePerson == p) { person = if (activePerson == p) null else p } }
-                    }
-                }
-            }
-            if (shown.isEmpty()) item(key = "none") {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.nothing_found), color = LocalPalette.current.muted)
-                    TextButton({ query = ""; category = null; person = null }, Modifier.touch()) { Text(stringResource(R.string.show_all)) }
-                }
-            }
-            items(shown, key = { it.id }) { DocumentRow(it, onShow, onEdit, onPin) }
+    Screen(stringResource(R.string.documents), fab = if (documents.isEmpty()) null else { m -> AddButton(onPickFiles, onTakePhoto, m) }) {
+        if (documents.isEmpty()) {
+            item(key = "empty") { EmptyState(onPickFiles, onTakePhoto) }
+            return@Screen
         }
-        if (documents.isNotEmpty()) AddButton(onPickFiles, onTakePhoto, Modifier.align(Alignment.BottomEnd).padding(18.dp))
+        item(key = "search") {
+            OutlinedTextField(
+                query, { query = it }, Modifier.side().fillMaxWidth(), singleLine = true, shape = CircleShape,
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = { Ico(R.drawable.ph_magnifying_glass, size = 22.dp) },
+                trailingIcon = if (query.isEmpty()) null else {
+                    { IconButton({ query = "" }) { Ico(R.drawable.ph_x, stringResource(R.string.clear_search), size = 20.dp) } }
+                },
+            )
+        }
+        item(key = "filters") {
+            Column {
+                val used = documents.map { it.category }.distinct().sorted()
+                if (persons.size > 1) ChipRow(18.dp) {
+                    Chip(stringResource(R.string.all), activePerson == null) { person = null }
+                    persons.forEach { p -> Chip(p, activePerson == p) { person = if (activePerson == p) null else p } }
+                }
+                if (used.size > 1) ChipRow(18.dp) { used.forEach { c -> Chip(stringResource(c.label), category == c) { category = if (category == c) null else c } } }
+            }
+        }
+        if (shown.isEmpty()) item(key = "none") {
+            Column(Modifier.side(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Muted(stringResource(R.string.nothing_found))
+                TextButton({ query = ""; category = null; person = null }, Modifier.touch()) { Text(stringResource(R.string.show_all)) }
+            }
+        }
+        items(shown, key = { it.id }) { DocumentRow(it, onShow, onEdit, onPin) }
     }
 }
 
@@ -146,29 +120,30 @@ fun DocumentsScreen(
 private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onEdit: (DocumentEntry) -> Unit, onPin: (DocumentEntry) -> Unit) {
     val c = LocalPalette.current
     var menu by remember { mutableStateOf(false) }
-    Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
+    Surface(Modifier.side(), color = c.surface, shape = MaterialTheme.shapes.medium) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.show), role = Role.Button) { onShow(doc) }
-                .heightIn(min = 72.dp).padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .heightIn(min = 76.dp).padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Badge(doc.category.icon)
             Column(Modifier.weight(1f)) {
                 Text(doc.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOf(doc.person, stringResource(doc.category.label)).filter { it.isNotBlank() }.joinToString(" · "),
+                    listOf(doc.person, stringResource(doc.category.label)).filter { it.isNotBlank() }.joinToString(", "),
                     style = MaterialTheme.typography.bodyMedium, color = c.muted,
                 )
-                if (doc.note.isNotBlank()) Text(doc.note, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (doc.note.isNotBlank()) Text(doc.note, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (doc.pinned) Icon(Icons.Default.Star, stringResource(R.string.pinned), tint = c.accent)
+            if (doc.pinned) Ico(R.drawable.ph_push_pin, stringResource(R.string.pinned), size = 20.dp, tint = c.highlight)
             Box {
-                IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_for, doc.title)) }
+                IconButton({ menu = true }, Modifier.size(48.dp)) { Ico(R.drawable.ph_dots_three_vertical, stringResource(R.string.more_for, doc.title), tint = c.muted) }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem(
                         { Text(stringResource(if (doc.pinned) R.string.unpin else R.string.pin)) }, { menu = false; onPin(doc) },
-                        leadingIcon = { Icon(Icons.Default.Star, null) },
+                        leadingIcon = { Ico(R.drawable.ph_push_pin) },
                     )
-                    DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; onEdit(doc) }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                    DropdownMenuItem({ Text(stringResource(R.string.edit)) }, { menu = false; onEdit(doc) }, leadingIcon = { Ico(R.drawable.ph_pencil_simple) })
                 }
             }
         }
@@ -176,57 +151,43 @@ private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onE
 }
 
 @Composable
-fun GuideCard(onGuide: () -> Unit) {
-    val c = LocalPalette.current
-    Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
-        Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onGuide).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            SceneThumb(GuideScene.KAABA, Modifier.size(96.dp, 75.dp))
-            Text(stringResource(R.string.guide_title), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
-private fun EmptyState(onPickFiles: () -> Unit, onTakePhoto: () -> Unit) {
-    Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.empty_body), style = MaterialTheme.typography.bodyLarge, color = LocalPalette.current.muted)
-        Button(onPickFiles, Modifier.fillMaxWidth().touch()) { Text(stringResource(R.string.pick_file)) }
-        TextButton(onTakePhoto, Modifier.fillMaxWidth().touch()) { Text(stringResource(R.string.take_photo)) }
-    }
+private fun EmptyState(onPickFiles: () -> Unit, onTakePhoto: () -> Unit) = Card(Modifier.side(), pad = PaddingValues(18.dp)) {
+    Badge(R.drawable.ph_files, Modifier.padding(bottom = 6.dp), 56.dp)
+    Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleLarge)
+    Muted(stringResource(R.string.empty_body))
+    Button(onPickFiles, Modifier.fillMaxWidth().padding(top = 10.dp).touch()) { Text(stringResource(R.string.pick_file)) }
+    TextButton(onTakePhoto, Modifier.fillMaxWidth().touch()) { Text(stringResource(R.string.take_photo)) }
 }
 
 @Composable
 private fun AddButton(onPickFiles: () -> Unit, onTakePhoto: () -> Unit, modifier: Modifier) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
-        ExtendedFloatingActionButton(
-            { Text(stringResource(R.string.add)) }, { Icon(Icons.Default.Add, null) }, { menu = true },
-            containerColor = LocalPalette.current.accent, contentColor = LocalPalette.current.onAccent,
-        )
+        Fab(stringResource(R.string.add), Modifier) { menu = true }
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem({ Text(stringResource(R.string.pick_file)) }, { menu = false; onPickFiles() })
-            DropdownMenuItem({ Text(stringResource(R.string.take_photo)) }, { menu = false; onTakePhoto() })
+            DropdownMenuItem({ Text(stringResource(R.string.pick_file)) }, { menu = false; onPickFiles() }, leadingIcon = { Ico(R.drawable.ph_file_plus) })
+            DropdownMenuItem({ Text(stringResource(R.string.take_photo)) }, { menu = false; onTakePhoto() }, leadingIcon = { Ico(R.drawable.ph_camera) })
         }
     }
 }
 
 @Composable
-fun ChipRow(content: @Composable () -> Unit) =
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+fun ChipRow(side: Dp = 0.dp, content: @Composable () -> Unit) =
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit) =
-    FilterChip(selected, onClick, { Text(text, style = MaterialTheme.typography.labelLarge) }, Modifier.heightIn(min = 48.dp), shape = MaterialTheme.shapes.small)
+    FilterChip(selected, onClick, { Text(text, style = MaterialTheme.typography.labelLarge) }, Modifier.heightIn(min = 48.dp), shape = CircleShape,
+        colors = FilterChipDefaults.filterChipColors(containerColor = LocalPalette.current.surface, labelColor = LocalPalette.current.ink, selectedContainerColor = LocalPalette.current.accent, selectedLabelColor = LocalPalette.current.onAccent),
+        border = null)
 
 data class EditValues(val title: String = "", val person: String = "", val category: DocCategory = DocCategory.OTHER, val note: String = "")
 
 @Composable
 fun EditScreen(
     heading: String, initial: EditValues, persons: List<String>, onSave: (EditValues) -> Unit, onCancel: () -> Unit, onDelete: (() -> Unit)? = null,
+    /** Weitere wartende Dateien. Sie lassen sich mit ihren Vorschlaegen auf einmal uebernehmen. */
+    waiting: Int = 0, onSaveAll: ((EditValues) -> Unit)? = null,
 ) {
     var title by rememberSaveable(initial.title) { mutableStateOf(initial.title) }
     var person by rememberSaveable(initial.person) { mutableStateOf(initial.person) }
@@ -237,7 +198,7 @@ fun EditScreen(
         Modifier.fillMaxSize().background(LocalPalette.current.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(heading, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+        Text(heading, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.field_title)) })
         Text(stringResource(R.string.field_category), style = MaterialTheme.typography.titleMedium)
         ChipRow { DocCategory.entries.forEach { c -> Chip(stringResource(c.label), category == c) { category = c } } }
@@ -246,6 +207,9 @@ fun EditScreen(
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), minLines = 2, label = { Text(stringResource(R.string.field_note)) })
         Button({ onSave(EditValues(title, person, category, note)) }, Modifier.fillMaxWidth().touch(), enabled = title.isNotBlank()) {
             Text(stringResource(R.string.save))
+        }
+        if (waiting > 0 && onSaveAll != null) OutlinedButton({ onSaveAll(EditValues(title, person, category, note)) }, Modifier.fillMaxWidth().touch(), enabled = title.isNotBlank()) {
+            Text(stringResource(R.string.save_all, waiting + 1))
         }
         TextButton(onCancel, Modifier.fillMaxWidth().touch()) { Text(stringResource(R.string.cancel)) }
         if (onDelete != null) TextButton({ askDelete = true }, Modifier.fillMaxWidth().touch()) {

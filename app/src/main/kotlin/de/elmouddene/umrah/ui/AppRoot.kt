@@ -1,34 +1,14 @@
 package de.elmouddene.umrah.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBox
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -42,14 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
 import de.elmouddene.umrah.R
 import de.elmouddene.umrah.core.EntryKind
+import de.elmouddene.umrah.core.ImportBundle
 import de.elmouddene.umrah.core.LockGate
 import de.elmouddene.umrah.core.TripCodec
 import de.elmouddene.umrah.core.TripEntry
@@ -65,6 +45,7 @@ fun AppRoot(
     var guide by rememberSaveable { mutableStateOf(false) }
     var emergency by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf(false) }
+    var detail by rememberSaveable { mutableStateOf<String?>(null) }
     var openList by rememberSaveable { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     // Der bearbeitete Eintrag als Text, damit er Drehen und Prozessende uebersteht.
@@ -74,6 +55,7 @@ fun AppRoot(
     var guideStep by rememberSaveable { mutableStateOf<Int?>(null) }
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val pickImport = rememberImport(s.vaultReady && s.gate == LockGate.State.OPEN, vm::needsPassword, vm::importFrom)
     LaunchedEffect(s.message) {
         val m = s.message ?: return@LaunchedEffect
         vm.messageShown()
@@ -104,8 +86,8 @@ fun AppRoot(
             s.draft != null -> {
                 BackHandler { vm.discardDraft() }
                 EditScreen(
-                    heading = stringResource(R.string.add_title), initial = EditValues(title = s.draft.suggestedTitle),
-                    persons = s.documents.persons(), onSave = { vm.saveDraft(it.title, it.person, it.category, it.note) }, onCancel = vm::discardDraft,
+                    heading = stringResource(R.string.add_title), initial = s.draft.guess.let { EditValues(it.title, it.person, it.category, it.note) },
+                    persons = ImportBundle.persons(s.documents, s.entries), onSave = { vm.saveDraft(it) }, onCancel = vm::discardDraft, waiting = s.waiting, onSaveAll = { vm.saveDraft(it, all = true) },
                 )
             }
             editing != null && s.documents.any { it.id == editing } -> {
@@ -113,14 +95,14 @@ fun AppRoot(
                 BackHandler { editing = null }
                 EditScreen(
                     heading = stringResource(R.string.edit_title), initial = EditValues(doc.title, doc.person, doc.category, doc.note),
-                    persons = s.documents.persons(), onCancel = { editing = null },
+                    persons = ImportBundle.persons(s.documents, s.entries), onCancel = { editing = null },
                     onSave = { vm.update(doc.copy(title = it.title, person = it.person, category = it.category, note = it.note)); editing = null },
                     onDelete = { vm.delete(doc); editing = null },
                 )
             }
             settings -> {
                 BackHandler { settings = false }
-                SettingsScreen(s.design, s.documents.size, vm::setDesign, onBack = { settings = false }, onLock = vm::lockNow, onExport = vm::exportTo, onImport = vm::importFrom)
+                SettingsScreen(s.design, vm::setDesign, onBack = { settings = false }, onLock = vm::lockNow, onExport = vm::exportTo, onImport = pickImport)
             }
             editEntry != null -> TripCodec.decode(editEntry).firstOrNull()?.let { e ->
                 val isNew = s.entries.none { it.id == e.id }
@@ -128,8 +110,13 @@ fun AppRoot(
                 EntryEditScreen(
                     e, isNew, onCancel = { editEntry = null },
                     onSave = { vm.save(it); editEntry = null; if (isNew && it.kind == EntryKind.LIST) openList = it.id },
-                    onDelete = { vm.remove(e); editEntry = null; if (e.kind == EntryKind.LIST) openList = null },
+                    onDelete = { vm.remove(e); editEntry = null; detail = null; if (e.kind == EntryKind.LIST) openList = null },
                 )
+            }
+            detail != null && s.entries.any { it.id == detail && !it.deleted } -> {
+                val e = s.entries.first { it.id == detail }
+                BackHandler { detail = null }
+                DetailScreen(e, s.documents, { detail = null }, { edit(e) }, vm::show, vm::save)
             }
             emergency -> {
                 BackHandler { emergency = false }
@@ -146,18 +133,19 @@ fun AppRoot(
             else -> {
                 BackHandler(tab != Tab.TODAY) { tab = Tab.TODAY }
                 Tabs(tab, { tab = it }) {
-                    when (tab) {
-                        Tab.TODAY -> TodayScreen(
-                            s.entries, s.documents, LocalDate.now(), vm::show, ::edit, vm::save, onGuide = { guide = true }, onEmergency = { emergency = true },
-                            onList = { openList = it }, onAddPlan = { create(EntryKind.PLAN) },
-                        )
-                        Tab.PLAN -> PlanScreen(s.entries, LocalDate.now(), ::edit, vm::save) { create(EntryKind.PLAN) }
+                    when (it) {
+                        Tab.TODAY -> HomeScreen(
+                            s.entries, s.documents, rememberNow(), vm::show, { detail = it.id }, vm::save, { openList = it }, { guide = true }, { emergency = true }, pickImport,
+                        ) { create(EntryKind.PLAN) }
+                        Tab.PLAN -> PlanScreen(s.entries, LocalDate.now(), { detail = it.id }, vm::save) { create(EntryKind.PLAN) }
                         Tab.DOCUMENTS -> DocumentsScreen(
                             s.documents, onShow = vm::show, onEdit = { editing = it.id }, onPin = { vm.update(it.copy(pinned = !it.pinned)) },
                             onPickFiles = onPickFiles, onTakePhoto = onTakePhoto,
                         )
                         Tab.LISTS -> ListsScreen(s.entries, { openList = it }) { create(EntryKind.LIST) }
-                        Tab.MORE -> MoreScreen({ notes = true }, { emergency = true }, { guide = true }, { settings = true })
+                        Tab.FAMILY -> FamilyScreen(
+                            s.entries, s.documents, vm::show, { detail = it.id }, ::edit, ::create, { emergency = true }, { notes = true }, { guide = true }, { settings = true },
+                        )
                     }
                 }
             }
@@ -171,47 +159,6 @@ fun AppRoot(
             ) { CircularProgressIndicator() }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 72.dp))
-    }
-}
-
-enum class Tab(@param:StringRes val label: Int, val icon: ImageVector) {
-    TODAY(R.string.today, Icons.Default.Home), PLAN(R.string.plan, Icons.Default.DateRange), DOCUMENTS(R.string.documents, Icons.Default.AccountBox),
-    LISTS(R.string.lists, Icons.Default.CheckCircle), MORE(R.string.more, Icons.Default.Menu),
-}
-
-@Composable
-fun Tabs(selected: Tab, onSelect: (Tab) -> Unit, content: @Composable () -> Unit) {
-    val c = LocalPalette.current
-    Scaffold(
-        containerColor = c.bg, contentColor = c.ink, contentWindowInsets = WindowInsets(0),
-        bottomBar = {
-            NavigationBar(containerColor = c.surface) {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        t == selected, { onSelect(t) }, { Icon(t.icon, null) },
-                        label = { Text(stringResource(t.label), maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = c.onAccent, indicatorColor = c.accent, selectedTextColor = c.ink, unselectedIconColor = c.muted, unselectedTextColor = c.muted,
-                        ),
-                    )
-                }
-            }
-        },
-    ) { pad -> Box(Modifier.padding(pad).consumeWindowInsets(pad)) { content() } }
-}
-
-@Composable
-fun LockScreen(title: String, body: String, action: String, onGuide: (() -> Unit)? = null, onEmergency: (() -> Unit)? = null, onAction: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        SignatureBand(modifier = Modifier.width(220.dp))
-        Text(title, style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-        Text(body, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = LocalPalette.current.muted)
-        Button(onAction, Modifier.touch()) { Text(action) }
-        if (onGuide != null) TextButton(onGuide, Modifier.touch()) { Text(stringResource(R.string.guide_open_locked)) }
-        if (onEmergency != null) TextButton(onEmergency, Modifier.touch()) { Text(stringResource(R.string.emergency), color = LocalPalette.current.warn) }
     }
 }
 

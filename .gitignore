@@ -18,3 +18,4 @@ keystore.properties
 *.b64
 art/guide3d/out/
 __pycache__/
+art/worlds/out/

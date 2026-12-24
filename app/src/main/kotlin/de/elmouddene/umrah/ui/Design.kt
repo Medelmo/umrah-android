@@ -1,12 +1,13 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package de.elmouddene.umrah.ui
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -15,70 +16,108 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.elmouddene.umrah.R
 
 @Immutable
 data class Palette(
-    val bg: Color, val surface: Color, val surface2: Color, val ink: Color, val muted: Color, val line: Color,
-    val accent: Color, val onAccent: Color, val warn: Color, val warnBg: Color,
-)
-
-private fun p(vararg v: Long): Palette {
-    val c = v.map { Color(0xFF000000 or it) }
-    return Palette(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9])
+    val bg: Color, val surface: Color, val surface2: Color, val ink: Color, val muted: Color,
+    /** Hauptknopf und Auswahl. */
+    val accent: Color, val onAccent: Color,
+    /** Symbole und wichtige Zahlen. */
+    val highlight: Color,
+    /** Zarte Flaeche hinter Symbolen. */
+    val tint: Color,
+    val warn: Color, val warnBg: Color,
+) {
+    val line get() = surface2
 }
 
-/** Ein Design aendert nur das Aussehen, nie Daten oder Bedienung. Neue Designs: hier ergaenzen, sonst nirgends. */
-enum class DesignId(@param:StringRes val label: Int, val light: Palette, val dark: Palette, val radius: Dp) {
-    MARMOR(
-        R.string.design_marmor,
-        p(0xF4F2EC, 0xFFFFFF, 0xE9E4D8, 0x1B1813, 0x5A5347, 0xDDD6C6, 0x1F6B4D, 0xFFFFFF, 0x8F3D0C, 0xFCEBDC),
-        p(0x14120E, 0x211E18, 0x302B22, 0xF5F1E6, 0xB9B09F, 0x3A342A, 0x7FD0AB, 0x0C2018, 0xFFB68A, 0x38210F), 20.dp,
+private fun p(dark: Boolean, vararg v: Long): Palette {
+    val c = v.map { Color(0xFF000000 or it) }
+    val warn = if (dark) Color(0xFFFFB68A) else Color(0xFF8F3D0C)
+    return Palette(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], warn, if (dark) Color(0xFF38210F) else Color(0xFFFCEBDC))
+}
+
+private fun variable(id: Int, vararg weights: Int) = FontFamily(
+    weights.map { Font(id, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) },
+)
+
+private val Reem = variable(R.font.reem_kufi, 600, 700)
+private val Messiri = variable(R.font.el_messiri, 600, 700)
+private val Marhey = variable(R.font.marhey, 600, 700)
+private val Ruqaa = FontFamily(Font(R.font.aref_ruqaa_bold, FontWeight.Bold))
+private val Readex = variable(R.font.readex_pro, 400, 500, 600, 700)
+
+/** Wo die Schlagzeile in der Szene Platz hat. */
+enum class Headline { TOP, ARCH, BOTTOM }
+
+/**
+ * Eine Welt: Farben, Schrift, Himmel und eine eigene 3D-Szene (art/worlds). Sie aendert nur das Aussehen, nie Daten oder Bedienung.
+ * Neue Welten: Szene rendern, hier eine Zeile ergaenzen, sonst nirgends.
+ */
+enum class DesignId(
+    @param:StringRes val label: Int, @param:DrawableRes val day: Int, @param:DrawableRes val night: Int, val sky: List<Color>, val display: FontFamily,
+    val headline: Headline, val radius: Dp, val light: Palette, val dark: Palette,
+) {
+    MEKKA(
+        R.string.design_mekka, R.drawable.world_mekka_day, R.drawable.world_mekka_night, listOf(Color(0xFF3E7CC4), Color(0xFF9CC4E8), Color(0xFFF3E3CF)), Reem, Headline.TOP, 22.dp,
+        p(false, 0xEEF0F3, 0xFFFFFF, 0xE1E4EA, 0x14161B, 0x555B67, 0x17181C, 0xF2C86B, 0x7B5A0F, 0xF6E7C1),
+        p(true, 0x0F1116, 0x1A1D25, 0x2A2F3A, 0xF3F4F7, 0xABB2C0, 0xF2C86B, 0x221800, 0xF2C86B, 0x3A3018),
     ),
-    FAHRPLAN(
-        R.string.design_fahrplan,
-        p(0xEEF1F5, 0xFFFFFF, 0xDFE5EC, 0x101820, 0x4B5866, 0xCFD7E0, 0x0B5FAE, 0xFFFFFF, 0x8F3D0C, 0xFCEBDC),
-        p(0x0C1016, 0x181E27, 0x263040, 0xF0F4F9, 0xA9B6C5, 0x2D3847, 0x84BFFF, 0x04182C, 0xFFB68A, 0x38210F), 10.dp,
+    MEDINA(
+        R.string.design_medina, R.drawable.world_medina_day, R.drawable.world_medina_night, listOf(Color(0xFF5A62B8), Color(0xFFB9A6DA), Color(0xFFFAD2BE)), Reem, Headline.TOP, 28.dp,
+        p(false, 0xEAF2EE, 0xFFFFFF, 0xD5E6DD, 0x0D211A, 0x476156, 0x0A5C3C, 0xFFFFFF, 0x0A5C3C, 0xCFEBDD),
+        p(true, 0x08150F, 0x10231B, 0x1D3A2D, 0xEAF6EF, 0xA3C2B2, 0x7FD8AE, 0x04200F, 0x7FD8AE, 0x1A4431),
     ),
-    STAPEL(
-        R.string.design_stapel,
-        p(0xFFFFFF, 0xF3F3F6, 0xE3E3E9, 0x15161A, 0x555865, 0xDCDCE3, 0x8A2F4D, 0xFFFFFF, 0x8F3D0C, 0xFCEBDC),
-        p(0x101114, 0x1D1E23, 0x2D2F36, 0xF4F4F7, 0xB0B3BF, 0x34363E, 0xFFABC3, 0x3A0618, 0xFFB68A, 0x38210F), 22.dp,
+    FES(
+        R.string.design_fes, R.drawable.world_fes_day, R.drawable.world_fes_night, listOf(Color(0xFF2F6FC0), Color(0xFF7DB4E6), Color(0xFFDCEBF7)), Messiri, Headline.ARCH, 16.dp,
+        p(false, 0xEBF0FA, 0xFFFFFF, 0xD6E0F4, 0x0D1A38, 0x475577, 0x12409B, 0xFFFFFF, 0x0B6B68, 0xF9DFA8),
+        p(true, 0x0A1122, 0x131D36, 0x22304F, 0xEEF3FD, 0xA9B8D6, 0x8FB4FF, 0x06183D, 0x6FD0CB, 0x4A3A12),
     ),
-    ABREISSBLOCK(
-        R.string.design_abreissblock,
-        p(0xDFE8E6, 0xFFFFFF, 0xCDDBD8, 0x14201F, 0x455755, 0xC2D1CE, 0xB3261E, 0xFFFFFF, 0x8F3D0C, 0xFCEBDC),
-        p(0x111A19, 0x1D2827, 0x2C3A38, 0xEEF6F4, 0xA8BAB7, 0x354643, 0xFFACA5, 0x480602, 0xFFB68A, 0x38210F), 6.dp,
+    WUESTE(
+        R.string.design_wueste, R.drawable.world_wueste_day, R.drawable.world_wueste_night, listOf(Color(0xFF4B3F8F), Color(0xFFB667A0), Color(0xFFFFB184)), Ruqaa, Headline.TOP, 24.dp,
+        p(false, 0xF8ECE9, 0xFFFFFF, 0xF0D9D2, 0x2C1218, 0x75505A, 0x93341C, 0xFFFFFF, 0x7A2350, 0xFAD5C2),
+        p(true, 0x1B0E0E, 0x2A1818, 0x432828, 0xFBEFEA, 0xD2AFA6, 0xFFAE8A, 0x3A1206, 0xF5A6CB, 0x5A2A1E),
     ),
-    BOGEN(
-        R.string.design_bogen,
-        p(0xE3EFE8, 0xFFFFFF, 0xCBE0D4, 0x0E261C, 0x3F5A4E, 0xBCD5C7, 0x7A5312, 0xFFFFFF, 0x8F3D0C, 0xFCEBDC),
-        p(0x0B1A14, 0x142A21, 0x214034, 0xEEF8F2, 0xA9C5B7, 0x2A4D3F, 0xECC77C, 0x2B1C02, 0xFFB68A, 0x38210F), 24.dp,
+    LATERNEN(
+        R.string.design_laternen, R.drawable.world_laternen_day, R.drawable.world_laternen_night, listOf(Color(0xFF120C26), Color(0xFF2B1C5A), Color(0xFF5B2E80)), Marhey, Headline.BOTTOM, 26.dp,
+        p(false, 0xF4F0FB, 0xFFFFFF, 0xE3DAF3, 0x1D1433, 0x5D5178, 0x5A2D86, 0xFFFFFF, 0x8A4B00, 0xFCE3B8),
+        p(true, 0x17112B, 0x251C42, 0x382B60, 0xF6F1FF, 0xBCB0DB, 0xFFB847, 0x2B1600, 0xFFB847, 0x4A2C6B),
     );
 
     companion object {
-        val DEFAULT = MARMOR
+        val DEFAULT = MEKKA
         fun fromName(s: String?) = entries.firstOrNull { it.name == s } ?: DEFAULT
     }
 }
 
 val LocalPalette = staticCompositionLocalOf { DesignId.DEFAULT.light }
 val LocalDesignId = staticCompositionLocalOf { DesignId.DEFAULT }
+
+private fun body(size: TextUnit, line: TextUnit, w: Int = 400) = TextStyle(fontFamily = Readex, fontSize = size, lineHeight = line, fontWeight = FontWeight(w))
+private fun typography(f: FontFamily): Typography {
+    fun d(size: TextUnit, line: TextUnit) = TextStyle(fontFamily = f, fontSize = size, lineHeight = line, fontWeight = FontWeight.Bold)
+    return Typography(
+        displayLarge = d(80.sp, 80.sp), displayMedium = d(56.sp, 60.sp), displaySmall = d(40.sp, 48.sp),
+        headlineLarge = d(34.sp, 44.sp), headlineMedium = d(28.sp, 38.sp), headlineSmall = d(24.sp, 32.sp),
+        titleLarge = d(21.sp, 30.sp), titleMedium = body(17.sp, 23.sp, 600), titleSmall = body(15.sp, 20.sp, 600),
+        bodyLarge = body(16.sp, 24.sp), bodyMedium = body(14.sp, 20.sp), bodySmall = body(13.sp, 18.sp),
+        labelLarge = body(15.sp, 20.sp, 600), labelMedium = body(13.sp, 18.sp, 500), labelSmall = body(12.sp, 16.sp, 500),
+    )
+}
 
 @Composable
 fun UmrahTheme(design: DesignId, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
@@ -94,98 +133,13 @@ fun UmrahTheme(design: DesignId, dark: Boolean = isSystemInDarkTheme(), content:
     )
     val r = design.radius
     val shapes = Shapes(
-        extraSmall = RoundedCornerShape(r / 2), small = RoundedCornerShape(r / 2), medium = RoundedCornerShape(r),
-        large = RoundedCornerShape(r), extraLarge = RoundedCornerShape(r),
+        extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(14.dp), medium = RoundedCornerShape(r), large = RoundedCornerShape(r), extraLarge = RoundedCornerShape(r + 4.dp),
     )
-    val type = Typography().run {
-        copy(
-            headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold),
-            titleLarge = titleLarge.copy(fontWeight = FontWeight.Bold),
-            titleMedium = TextStyle(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
-            bodyLarge = TextStyle(fontSize = 17.sp, lineHeight = 24.sp),
-            bodyMedium = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
-            labelLarge = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
-        )
-    }
+    val type = remember(design) { typography(design.display) }
     CompositionLocalProvider(LocalPalette provides c, LocalDesignId provides design) {
         MaterialTheme(colorScheme = scheme, shapes = shapes, typography = type) {
             // Ohne das waeren Texte und Symbole ausserhalb von Karten immer schwarz, auch im Dunkelmodus.
-            CompositionLocalProvider(LocalContentColor provides c.ink, content = content)
+            CompositionLocalProvider(LocalContentColor provides c.ink, LocalTextStyle provides type.bodyLarge, content = content)
         }
-    }
-}
-
-private val Kiswa = Color(0xFF1B1813)
-private val Gold = Color(0xFFE0B968)
-
-/** Das Erkennungszeichen des Designs als schmales Band ueber der Liste. Reine Zierde, wird nicht vorgelesen. */
-@Composable
-fun SignatureBand(design: DesignId = LocalDesignId.current, modifier: Modifier = Modifier) {
-    val c = LocalPalette.current
-    Canvas(modifier.fillMaxWidth().height(36.dp)) {
-        when (design) {
-            DesignId.MARMOR -> kiswa()
-            DesignId.FAHRPLAN -> line(c)
-            DesignId.STAPEL -> stack()
-            DesignId.ABREISSBLOCK -> pad(c)
-            DesignId.BOGEN -> arches(c)
-        }
-    }
-}
-
-private fun DrawScope.kiswa() {
-    drawRoundRect(Kiswa, cornerRadius = CornerRadius(10.dp.toPx()))
-    val s = 1.5.dp.toPx()
-    drawLine(Gold, Offset(0f, 7.dp.toPx()), Offset(size.width, 7.dp.toPx()), s)
-    drawLine(Gold, Offset(0f, size.height - 7.dp.toPx()), Offset(size.width, size.height - 7.dp.toPx()), s)
-    val n = (size.width / 22.dp.toPx()).toInt().coerceAtLeast(1)
-    val w = size.width / n
-    val h = 6.dp.toPx()
-    repeat(n) { i ->
-        val x = w * (i + .5f)
-        val y = size.height / 2
-        drawPath(Path().apply { moveTo(x - w * .4f, y); lineTo(x, y - h); lineTo(x + w * .4f, y); lineTo(x, y + h); close() }, Gold)
-    }
-}
-
-private fun DrawScope.line(c: Palette) {
-    val y = size.height / 2
-    val r = 8.dp.toPx()
-    drawLine(c.accent, Offset(r, y), Offset(size.width - r, y), 5.dp.toPx())
-    repeat(5) { i ->
-        val o = Offset(r + (size.width - 2 * r) * i / 4, y)
-        drawCircle(c.accent, r, o)
-        if (i > 0) drawCircle(c.bg, r * .55f, o)
-    }
-}
-
-private fun DrawScope.stack() {
-    listOf(0xFF27457A, 0xFF1F5F48, 0xFF8A2F4D).forEachIndexed { i, col ->
-        val top = i * 10.dp.toPx()
-        drawRoundRect(Color(col), Offset(0f, top), Size(size.width, size.height - top), CornerRadius(12.dp.toPx()))
-    }
-}
-
-private fun DrawScope.pad(c: Palette) {
-    drawRect(c.accent, size = Size(size.width, size.height - 6.dp.toPx()))
-    val step = 16.dp.toPx()
-    var x = step / 2
-    while (x < size.width) { drawCircle(c.bg, 5.dp.toPx(), Offset(x, size.height - 6.dp.toPx())); x += step }
-}
-
-private fun DrawScope.arches(c: Palette) {
-    val n = 9
-    val w = size.width / n
-    repeat(n) { i ->
-        val inset = 2.dp.toPx()
-        val l = i * w + inset
-        val rad = (w - 2 * inset) / 2
-        val path = Path().apply {
-            moveTo(l, size.height); lineTo(l, rad)
-            arcTo(Rect(l, 0f, l + 2 * rad, 2 * rad), 180f, 180f, false)
-            lineTo(l + 2 * rad, size.height); close()
-        }
-        drawPath(path, if (i % 2 == 0) Color(0xFF14573D) else c.surface2)
-        drawPath(path, Gold, style = Stroke(1.5.dp.toPx()))
     }
 }

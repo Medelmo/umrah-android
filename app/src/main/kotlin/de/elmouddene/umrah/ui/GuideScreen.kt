@@ -21,11 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +44,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -98,17 +93,17 @@ fun GuideScreen(
 @Composable
 private fun Overview(tawaf: RoundCounter, sai: RoundCounter, onStep: (Int) -> Unit, onClose: (() -> Unit)?) {
     val c = LocalPalette.current
+    StatusIcons(white = false)
     LazyColumn(
         Modifier.fillMaxSize().safeDrawingPadding(), contentPadding = PaddingValues(18.dp, 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "head") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onClose != null) IconButton(onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                Text(stringResource(R.string.guide_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                if (onClose != null) IconButton(onClose) { Ico(R.drawable.ph_arrow_left, stringResource(R.string.back)) }
+                Text(stringResource(R.string.guide_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             }
         }
-        item(key = "band") { SignatureBand() }
         itemsIndexed(Guide.steps, key = { _, s -> s.id }) { i, s ->
             Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
                 Row(
@@ -137,9 +132,10 @@ private fun StepScreen(
 ) {
     val s = Guide.steps[index]
     val c = LocalPalette.current
+    StatusIcons(white = false)
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ onStep(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+            IconButton({ onStep(null) }) { Ico(R.drawable.ph_arrow_left, stringResource(R.string.back)) }
             Text(stringResource(R.string.step_of, index + 1, Guide.steps.size), style = MaterialTheme.typography.labelLarge, color = c.muted)
         }
         Column(
@@ -174,7 +170,7 @@ private fun Details(s: GuideStep) {
     Head(R.string.what_to_do)
     s.actions.forEachIndexed { i, a ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("${i + 1}.", Modifier.widthIn(min = 24.dp), softWrap = false, style = MaterialTheme.typography.titleMedium, color = c.accent)
+            Text("${i + 1}.", Modifier.widthIn(min = 24.dp), softWrap = false, style = MaterialTheme.typography.titleMedium, color = c.highlight)
             Text(a.text(), style = MaterialTheme.typography.bodyLarge)
         }
     }
@@ -184,7 +180,7 @@ private fun Details(s: GuideStep) {
     s.tips.forEach { t ->
         Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(t.kind.label), style = MaterialTheme.typography.labelLarge, color = c.accent)
+                Text(stringResource(t.kind.label), style = MaterialTheme.typography.labelLarge, color = c.highlight)
                 Text(t.text.text(), style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -206,7 +202,7 @@ private fun DuaCard(d: Dua) {
     val arabicUi = LocalConfiguration.current.locales[0].language == "ar"
     Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(d.occasion.text(), style = MaterialTheme.typography.labelLarge, color = c.accent)
+            Text(d.occasion.text(), style = MaterialTheme.typography.labelLarge, color = c.highlight)
             Text(d.arabic, Modifier.fillMaxWidth(), style = ArabicStyle)
             if (!arabicUi) {
                 Text(d.latin, style = MaterialTheme.typography.bodyLarge, fontStyle = FontStyle.Italic)
@@ -223,9 +219,8 @@ private fun DuaCard(d: Dua) {
 private fun Counter(count: RoundCounter, onChange: (RoundCounter) -> Unit, @StringRes action: Int, status: String) {
     val c = LocalPalette.current
     val haptic = LocalHapticFeedback.current
-    val view = LocalView.current
     var askReset by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    KeepScreenOn()
     Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
@@ -235,12 +230,12 @@ private fun Counter(count: RoundCounter, onChange: (RoundCounter) -> Unit, @Stri
                     val sweep = 360f / RoundCounter.TOTAL - gap
                     repeat(RoundCounter.TOTAL) { i ->
                         drawArc(
-                            if (i < count.done) c.accent else c.line, -90f + gap / 2 + i * (sweep + gap), sweep, false,
+                            if (i < count.done) c.highlight else c.line, -90f + gap / 2 + i * (sweep + gap), sweep, false,
                             Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Butt),
                         )
                     }
                 }
-                Text(count.done.toString(), style = TextStyle(c.ink, 60.sp, FontWeight.Bold))
+                Text(count.done.toString(), style = MaterialTheme.typography.displayMedium)
             }
             Text(status, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             if (!count.complete) Button(

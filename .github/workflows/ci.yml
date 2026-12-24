@@ -98,7 +98,7 @@ jobs:
           L="$(texts)"; echo "SMOKE after restart: $L"
           adb logcat -d -s AndroidRuntime:E | tail -40
           echo "$L" | grep -q '1 von 9 erledigt'
-          echo "$T" | grep -q 'Als Nächstes'
+          echo "$T" | grep -q 'Eure Daten einlesen'
           ! adb logcat -d -s AndroidRuntime:E | grep -q "$P"
       - name: Pull screenshots
         if: always()
@@ -108,10 +108,10 @@ jobs:
           # Verkleinerte Bildboegen (nur Beispieldaten) im Protokoll, damit man sie auch ohne Download pruefen kann.
           command -v montage > /dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y imagemagick > /dev/null; }
           mkdir -p sheets
-          montage shots/*.png -tile 6x2 -geometry 400x+8+8 sheets/s-%02d.jpg
+          montage -label '%t' shots/*.png -tile 6x2 -geometry 400x+8+8 sheets/s-%02d.jpg
           mkdir -p store
           i=0
-          for n in trip-today-de docs-de-marmor-light guide-de-4 trip-lists-de trip-sos-de settings-de docs-de-bogen-dark trip-today-ar; do
+          for n in trip-today-de trip-plan-de-fes-light trip-detail-de trip-family-de-medina-light docs-de-wueste-light guide-de-4 trip-today-evening-de-medina-dark trip-today-ar; do
             i=$((i+1)); convert "shots/$n.png" -resize 720x -quality 86 "store/0$i.jpg"
           done
           # Nummerierte Zeilen, doppelt: Das Protokoll verliert gelegentlich eine.

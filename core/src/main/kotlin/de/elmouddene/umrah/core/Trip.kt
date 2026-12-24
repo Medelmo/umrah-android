@@ -5,9 +5,13 @@ import java.time.LocalTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
-/** ITEM gehoert ueber [TripEntry.parent] zu einer LIST. Alle anderen stehen fuer sich. */
+/** ITEM gehoert ueber [TripEntry.parent] zu einer LIST. Alle anderen stehen fuer sich. PERSON und INFO (Wohnung, Geld, Internet) leben von [TripEntry.fields]. */
 @Serializable
-enum class EntryKind { PLAN, LIST, ITEM, NOTE, CONTACT }
+enum class EntryKind { PLAN, LIST, ITEM, NOTE, CONTACT, PERSON, INFO }
+
+/** Eine Angabe mit Bezeichnung, etwa "Reisepass" und seine Nummer. [note] ist der kleine Zusatz darunter, [open] heisst: noch zu klaeren. */
+@Serializable
+data class InfoField(val label: String, val value: String = "", val note: String = "", val icon: String = "", val open: Boolean = false)
 
 /**
  * Ein Eintrag aus Plan, Listen, Notizen oder Notfallkarte. Eine gemeinsame Form haelt Speichern, Uebertragen und Erweitern einfach.
@@ -25,6 +29,18 @@ data class TripEntry(
     val time: String = "",
     val place: String = "",
     val phone: String = "",
+    /** Art fuer Symbol und Darstellung, siehe [EntryType]. Unbekanntes bleibt erhalten und bekommt das allgemeine Symbol. */
+    val type: String = "",
+    /** Ende, etwa Ankunft oder Check-out. */
+    val endDate: String = "",
+    val endTime: String = "",
+    val from: String = "",
+    val to: String = "",
+    /** Name aus [City]: Ab diesem Eintrag ist die Familie dort. */
+    val city: String = "",
+    val fields: List<InfoField> = emptyList(),
+    /** ids zugehoeriger Dokumente. */
+    val docs: List<String> = emptyList(),
     val done: Boolean = false,
     /** Nur CONTACT: ohne Entsperren sichtbar. Muss ausdruecklich eingeschaltet werden. */
     val public: Boolean = false,
@@ -34,6 +50,11 @@ data class TripEntry(
     val updatedAt: Long = 0,
 ) {
     fun title(arabic: Boolean) = title.ifBlank { Templates.text(id)?.get(arabic).orEmpty() }
+}
+
+/** Arten von Eintraegen. Eine neue Art braucht nur diese Zeile und ein Symbol in der App. */
+enum class EntryType { FLIGHT, TRAIN, TAXI, HOTEL, MOSQUE, FOOD, VISIT, HEALTH, HELP, TASK, HOME, MONEY, PHONE, LUGGAGE, INFO;
+    companion object { fun of(e: TripEntry) = entries.firstOrNull { it.name == e.type } }
 }
 
 object TripCodec {
