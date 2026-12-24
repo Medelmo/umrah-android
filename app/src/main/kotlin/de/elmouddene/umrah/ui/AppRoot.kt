@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,9 @@ fun AppRoot(
     LaunchedEffect(emergency) { if (!emergency) places.removeState("emergency") }
     LaunchedEffect(notes) { if (!notes) places.removeState("notes") }
     LaunchedEffect(settings) { if (!settings) places.removeState("settings") }
+    val reveal = remember { Reveal() }
+    val locked = s.gate == LockGate.State.LOCKED
+    LaunchedEffect(locked, tab, detail, emergency, notes) { reveal.hideAll() }
     val snack = remember { SnackbarHostState() }
     val context = LocalContext.current
     val pickImport = rememberImport(s.vaultReady && s.gate == LockGate.State.OPEN, vm::needsPassword, vm::importFrom)
@@ -70,7 +74,7 @@ fun AppRoot(
         snack.showSnackbar(context.getString(m.text, *m.args.toTypedArray()))
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    CompositionLocalProvider(LocalReveal provides reveal) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when {
             // Vor der Sperre: Der Leitfaden enthaelt nichts Persoenliches und muss beim Tawaf ohne Abfrage offen bleiben.
             guide && s.gate != LockGate.State.SHOWING && s.draft == null -> {
@@ -169,7 +173,7 @@ fun AppRoot(
             ) { CircularProgressIndicator() }
         }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 72.dp))
-    }
+    } }
 }
 
 @Composable

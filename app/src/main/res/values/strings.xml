@@ -251,4 +251,15 @@
         <item quantity="one">%1$s Nacht bis %2$s</item>
         <item quantity="other">%1$s Nächte bis %2$s</item>
     </plurals>
+    <string name="health">Gesundheit</string>
+    <string name="reveal">Anzeigen</string>
+    <string name="hide">Verbergen</string>
+    <string name="reveal_all">Alles zeigen</string>
+    <string name="hide_all">Alles verbergen</string>
+    <string name="reveal_item">%1$s anzeigen</string>
+    <string name="hide_item">%1$s verbergen</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%1$d Angabe verborgen</item>
+        <item quantity="other">%1$d Angaben verborgen</item>
+    </plurals>
 </resources>

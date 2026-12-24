@@ -259,4 +259,19 @@
         <item quantity="many">%1$s ليلة حتى %2$s</item>
         <item quantity="other">%1$s ليلة حتى %2$s</item>
     </plurals>
+    <string name="health">الصحة</string>
+    <string name="reveal">إظهار</string>
+    <string name="hide">إخفاء</string>
+    <string name="reveal_all">إظهار الكل</string>
+    <string name="hide_all">إخفاء الكل</string>
+    <string name="reveal_item">إظهار %1$s</string>
+    <string name="hide_item">إخفاء %1$s</string>
+    <plurals name="hidden_count">
+        <item quantity="zero">لا بيانات مخفية</item>
+        <item quantity="one">بيان واحد مخفي</item>
+        <item quantity="two">بيانان مخفيان</item>
+        <item quantity="few">%1$d بيانات مخفية</item>
+        <item quantity="many">%1$d بيانًا مخفيًا</item>
+        <item quantity="other">%1$d بيان مخفي</item>
+    </plurals>
 </resources>

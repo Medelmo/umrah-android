@@ -40,6 +40,7 @@ import de.elmouddene.umrah.R
 import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.EntryKind
 import de.elmouddene.umrah.core.EntryType
+import de.elmouddene.umrah.core.Secrets
 import de.elmouddene.umrah.core.TripEntry
 import de.elmouddene.umrah.core.of
 
@@ -72,8 +73,8 @@ fun FamilyScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val own = documents.filter { it.person.isNotBlank() && it.person.equals(p.title, ignoreCase = true) }
                         if (own.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(own, key = { it.id }) { DocTile(it, onShow) } }
-                        if (p.text.isNotBlank()) Muted(p.text, Modifier.side().padding(start = 4.dp))
-                        if (p.fields.isNotEmpty()) Group(Modifier.side(), p.fields.map { f -> { FieldRow(f) } })
+                        if (p.text.isNotBlank()) Column(Modifier.side().padding(start = 4.dp)) { SecretText(p) { Muted(p.text) } }
+                        if (p.fields.isNotEmpty()) Fields(p, p.fields, Modifier.side())
                         Row(Modifier.side()) {
                             TextButton({ onEdit(p) }, Modifier.touch()) { Text(stringResource(R.string.edit_item, p.title)) }
                             TextButton({ onAdd(EntryKind.PERSON) }, Modifier.touch()) { Text(stringResource(R.string.person_add)) }
@@ -84,7 +85,7 @@ fun FamilyScreen(
         }
         item(key = "homehead") { Section(stringResource(R.string.home_and_more), Modifier.side()) }
         if (infos.isNotEmpty()) item(key = "infos") {
-            Group(Modifier.side(), infos.map { e -> { LinkRow(EntryType.of(e).icon, e.title(isArabic()), e.text.lineSequence().first()) { onOpen(e) } } })
+            Group(Modifier.side(), infos.map { e -> { LinkRow(EntryType.of(e).icon, e.title(isArabic()), if (Secrets.inText(e)) "" else e.text.lineSequence().first()) { onOpen(e) } } })
         }
         item(key = "addinfo") { TextButton({ onAdd(EntryKind.INFO) }, Modifier.side().touch()) { Ico(R.drawable.ph_plus, size = 20.dp); Text(stringResource(R.string.info_add), Modifier.padding(start = 8.dp)) } }
         item(key = "links") {

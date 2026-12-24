@@ -216,9 +216,9 @@ fun OpenMark() = Text(
     stringResource(R.string.open_value), Modifier.background(LocalPalette.current.warnBg, CircleShape).padding(10.dp, 3.dp), color = LocalPalette.current.warn, style = MaterialTheme.typography.labelMedium,
 )
 
-/** Eine Angabe: antippen kopiert sie. Telefonnummern und Adressen haben zusaetzlich ihre eigene Taste. */
+/** Eine Angabe: antippen kopiert sie. Aufgedeckte ([onHide]) lassen sich wieder verbergen. Telefonnummern und Adressen haben zusaetzlich ihre eigene Taste. */
 @Composable
-fun FieldRow(f: InfoField) {
+fun FieldRow(f: InfoField, onHide: (() -> Unit)? = null) {
     val c = LocalPalette.current
     val context = LocalContext.current
     val copyable = f.value.isNotBlank()
@@ -235,6 +235,7 @@ fun FieldRow(f: InfoField) {
             if (f.note.isNotBlank()) Text(f.note, style = MaterialTheme.typography.bodySmall, color = c.muted)
         }
         when {
+            onHide != null -> EyeButton(true, f.label, onHide)
             !copyable -> Unit
             f.icon == "phone" -> IconButton({ context.dial(f.value) }, Modifier.size(48.dp)) { Ico(R.drawable.ph_phone, stringResource(R.string.call_number, f.value.ltr()), tint = c.highlight) }
             f.icon == "map" -> IconButton({ context.map(f.value) }, Modifier.size(48.dp)) { Ico(R.drawable.ph_map_pin, stringResource(R.string.open_map), tint = c.highlight) }

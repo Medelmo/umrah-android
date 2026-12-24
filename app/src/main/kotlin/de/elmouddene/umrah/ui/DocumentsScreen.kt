@@ -52,6 +52,7 @@ import de.elmouddene.umrah.R
 import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.DocumentSearch
+import de.elmouddene.umrah.core.Secrets
 
 @get:StringRes
 val DocCategory.label: Int
@@ -133,7 +134,7 @@ private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onE
                     listOf(doc.person, stringResource(doc.category.label)).filter { it.isNotBlank() }.joinToString(", "),
                     style = MaterialTheme.typography.bodyMedium, color = c.muted,
                 )
-                if (doc.note.isNotBlank()) Text(doc.note, style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (doc.note.isNotBlank()) Text(Secrets.note(doc), style = MaterialTheme.typography.bodySmall, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (doc.pinned) Ico(R.drawable.ph_push_pin, stringResource(R.string.pinned), size = 20.dp, tint = c.highlight)
             Box {

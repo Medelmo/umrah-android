@@ -73,6 +73,7 @@ import de.elmouddene.umrah.core.EntryType
 import de.elmouddene.umrah.core.InfoField
 import de.elmouddene.umrah.core.Plan
 import de.elmouddene.umrah.core.TripCodec
+import de.elmouddene.umrah.core.Secrets
 import de.elmouddene.umrah.core.TripEntry
 import de.elmouddene.umrah.core.itemsOf
 import de.elmouddene.umrah.core.of
@@ -129,7 +130,7 @@ private fun Stop(e: TripEntry, last: Boolean, onOpen: (TripEntry) -> Unit, onSav
                 stringResource(R.string.from_to, e.from, e.to) + if (e.endTime.isNotBlank()) ", " + stringResource(R.string.arrival, e.endTime) else "",
             )
             nights(e)?.let { Muted(it) }
-            if (e.text.isNotBlank()) Text(e.text, style = MaterialTheme.typography.bodyMedium, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (e.text.isNotBlank() && !Secrets.inText(e)) Text(e.text, style = MaterialTheme.typography.bodyMedium, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (e.fields.any { it.open }) OpenMark()
         }
     }
@@ -169,11 +170,11 @@ fun DetailScreen(e: TripEntry, documents: List<DocumentEntry>, onBack: () -> Uni
                 Ico(d.category.icon); Text(listOf(d.title, d.person).filter { it.isNotBlank() }.joinToString(", "), Modifier.padding(start = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (e.text.isNotBlank()) item(key = "text") { Card(Modifier.side()) { Text(e.text, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)) } }
+        if (e.text.isNotBlank()) item(key = "text") { Card(Modifier.side()) { SecretText(e) { Text(e.text, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)) } } }
         val rows = listOfNotNull(
             e.place.ifBlank { null }?.let { InfoField(stringOf(R.string.field_place, context), it, icon = "map") }, e.phone.ifBlank { null }?.let { InfoField(stringOf(R.string.field_phone, context), it, icon = "phone") },
         ) + e.fields
-        if (rows.isNotEmpty()) item(key = "fields") { Group(Modifier.side(), rows.map { f -> { FieldRow(f) } }) }
+        if (rows.isNotEmpty()) item(key = "fields") { Fields(e, rows, Modifier.side()) }
         item(key = "actions") {
             Row(Modifier.side().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onEdit, Modifier.weight(1f).touch()) { Ico(R.drawable.ph_pencil_simple, size = 20.dp); Text(stringResource(R.string.edit), Modifier.padding(start = 8.dp)) }
@@ -258,7 +259,7 @@ fun NotesScreen(entries: List<TripEntry>, onBack: () -> Unit, onEdit: (TripEntry
         items(notes, key = { it.id }) { n ->
             Card(Modifier.side(), { onEdit(n) }) {
                 Text(n.title(isArabic()), style = MaterialTheme.typography.titleMedium)
-                if (n.text.isNotBlank()) Text(n.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                if (n.text.isNotBlank()) SecretText(n) { Text(n.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -310,7 +311,9 @@ fun EmergencyScreen(contacts: List<TripEntry>, onBack: () -> Unit, onEdit: ((Tri
                     Text(e.title(isArabic()), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     if (onEdit != null) IconButton({ onEdit(e) }, Modifier.size(48.dp)) { Ico(R.drawable.ph_pencil_simple, stringResource(R.string.edit_item, e.title(isArabic())), size = 20.dp, tint = LocalPalette.current.muted) }
                 }
-                if (e.text.isNotBlank()) Text(e.text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
+                // Gesperrt sind nur freigegebene Karten da. Die sollen Helfer sofort lesen koennen.
+                val body = @Composable { Text(e.text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content)) }
+                if (e.text.isNotBlank()) if (onEdit == null) body() else SecretText(e, body)
                 if (onEdit != null && e.public) Muted(stringResource(R.string.contact_public_on))
                 if (e.text.isNotBlank()) OutlinedButton({ big = e.id }, Modifier.fillMaxWidth().touch()) { Text(stringResource(R.string.show_big)) }
                 if (e.phone.isNotBlank()) OutlinedButton({ context.dial(e.phone) }, Modifier.fillMaxWidth().touch()) { Ico(R.drawable.ph_phone, size = 20.dp); Text(stringResource(R.string.call_number, e.phone.ltr()), Modifier.padding(start = 8.dp)) }

@@ -13,13 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
@@ -30,6 +34,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -70,9 +75,11 @@ import de.elmouddene.umrah.ui.GuideScreen
 import de.elmouddene.umrah.ui.HomeScreen
 import de.elmouddene.umrah.ui.ListScreen
 import de.elmouddene.umrah.ui.ListsScreen
+import de.elmouddene.umrah.ui.LocalReveal
 import de.elmouddene.umrah.ui.LockScreen
 import de.elmouddene.umrah.ui.NotesScreen
 import de.elmouddene.umrah.ui.PlanScreen
+import de.elmouddene.umrah.ui.Reveal
 import de.elmouddene.umrah.ui.SettingsScreen
 import de.elmouddene.umrah.ui.ShowScreen
 import de.elmouddene.umrah.ui.Tab
@@ -270,7 +277,8 @@ class ScreensTest {
         var s by mutableStateOf(UiState(gate = LockGate.State.OPEN, vaultReady = true, documents = docs, entries = trip))
         val vm = AppViewModel(InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application)
         rule.setContent { Stage("de", DesignId.MEKKA, false) { AppRoot(s, vm, {}, {}, {}, {}) } }
-        rule.onNode(hasText("Dokumente") and hasClickAction()).performClick()
+        fun tab(name: String) = rule.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+        tab("Dokumente").performClick()
         rule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Dokument 30"))
         rule.onNodeWithText("Dokument 30").assertIsDisplayed()
         s = s.copy(gate = LockGate.State.SHOWING, showing = docs[29])
@@ -281,8 +289,46 @@ class ScreensTest {
         rule.onAllNodesWithText("Dokument 30").assertCountEquals(0)
         s = s.copy(gate = LockGate.State.OPEN)
         rule.onNodeWithText("Dokument 30").assertIsDisplayed()
-        rule.onNode(hasText("Listen") and hasClickAction()).performClick()
-        rule.onNode(hasText("Dokumente") and hasClickAction()).performClick()
+        tab("Listen").performClick()
+        tab("Dokumente").performClick()
         rule.onNodeWithText("Dokument 30").assertIsDisplayed()
+    }
+
+    @Test fun secretsAreHiddenUntilTheEyeIsTapped() {
+        val card = TripEntry("c2", EntryKind.CONTACT, title = "Gesundheit Papa", text = "Allergien: keine bekannt")
+        var screen by mutableStateOf("family")
+        rule.setContent {
+            Stage("de", DesignId.MEKKA, false) {
+                val reveal = remember { Reveal() }
+                CompositionLocalProvider(LocalReveal provides reveal) {
+                    if (screen == "family") Trip("family", trip) else EmergencyScreen(listOf(card), {}, if (screen == "sos") { _ -> } else null)
+                }
+            }
+        }
+        fun gone(text: String) = rule.onAllNodesWithText(text, substring = true).assertCountEquals(0)
+        fun scrollTo(text: String) = rule.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToNode(hasText(text, substring = true))
+        scrollTo("Reisepass")
+        gone("X0000001"); gone("01.05.2034"); gone("Allergien"); gone("Keine bekannt"); gone("Blutgruppe")
+        shot("secret-hidden")
+        rule.onNodeWithContentDescription("Reisepass anzeigen").performScrollTo().performClick()
+        rule.onNodeWithText("X0000001").assertExists()
+        gone("6000000000")
+        rule.onNodeWithContentDescription("Reisepass verbergen").performScrollTo().performClick()
+        gone("X0000001")
+        rule.onNodeWithText("Alles zeigen").performScrollTo().performClick()
+        listOf("X0000001", "6000000000", "Allergien", "Keine bekannt", "Blutgruppe").forEach { rule.onNodeWithText(it).assertExists() }
+        shot("secret-shown")
+        rule.onNodeWithText("Alles verbergen").performScrollTo().performClick()
+        gone("X0000001"); gone("Allergien")
+
+        screen = "sos"
+        scrollTo("Gesundheit Papa")
+        gone("keine bekannt")
+        rule.onNodeWithText("Anzeigen").performScrollTo().performClick()
+        rule.onNodeWithText("Allergien: keine bekannt").assertExists()
+        // Freigegebene Karten stehen auf dem Sperrbildschirm der App sofort lesbar da.
+        screen = "sos-locked"
+        rule.onNodeWithText("Verbergen").assertDoesNotExist()
+        rule.onNodeWithText("Allergien: keine bekannt").assertExists()
     }
 }

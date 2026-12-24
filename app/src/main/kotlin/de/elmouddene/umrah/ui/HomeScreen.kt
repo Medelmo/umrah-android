@@ -91,6 +91,7 @@ import de.elmouddene.umrah.core.Journey
 import de.elmouddene.umrah.core.Light
 import de.elmouddene.umrah.core.Plan
 import de.elmouddene.umrah.core.Prayer
+import de.elmouddene.umrah.core.Secrets
 import de.elmouddene.umrah.core.TripEntry
 import de.elmouddene.umrah.core.itemsOf
 import de.elmouddene.umrah.core.of
@@ -324,7 +325,7 @@ fun NextTicket(e: TripEntry, documents: List<DocumentEntry>, today: LocalDate, o
             if (e.from.isNotBlank() && e.to.isNotBlank()) Text(e.title(isArabic()), style = MaterialTheme.typography.titleSmall)
         },
         bottom = {
-            val hint = e.fields.firstOrNull { it.value.isNotBlank() }?.let { "${it.label}: ${it.value}" } ?: e.text.lineSequence().first().ifBlank { e.place }
+            val hint = e.fields.firstOrNull { it.value.isNotBlank() && Secrets.of(e, it) == Secrets.Kind.NONE }?.let { "${it.label}: ${it.value}" } ?: e.text.lineSequence().first().ifBlank { e.place }
             Text(hint, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Button({ if (doc != null) onShow(doc) else onOpen() }, colors = ButtonDefaults.buttonColors(c.onAccent, c.accent), modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(if (doc != null) R.string.show_ticket else R.string.details), style = MaterialTheme.typography.labelLarge)
