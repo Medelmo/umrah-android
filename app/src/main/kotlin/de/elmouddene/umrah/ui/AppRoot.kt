@@ -60,10 +60,10 @@ fun AppRoot(
                 GuideScreen(guideStep, s.tawaf, s.sai, { guideStep = it }, vm::setTawaf, vm::setSai, onClose = { guide = false })
             }
             !s.deviceSecure -> LockScreen(
-                stringResource(R.string.no_lock_title), stringResource(R.string.no_lock_body), stringResource(R.string.open_settings), onOpenSecuritySettings,
+                stringResource(R.string.no_lock_title), stringResource(R.string.no_lock_body), stringResource(R.string.open_settings), onAction = onOpenSecuritySettings,
             )
             s.gate == LockGate.State.LOCKED -> {
-                LockScreen(stringResource(R.string.app_name), stringResource(R.string.locked_body), stringResource(R.string.unlock), onUnlock, onGuide = { guide = true })
+                LockScreen(stringResource(R.string.app_name), stringResource(R.string.locked_body), stringResource(R.string.unlock), onGuide = { guide = true }, onAction = onUnlock)
                 LaunchedEffect(Unit) { onUnlock() }
             }
             s.showing != null -> ShowScreen(s.showing, onExit = onUnlock) { vm.openPages(s.showing) }
@@ -108,7 +108,7 @@ fun AppRoot(
 }
 
 @Composable
-fun LockScreen(title: String, body: String, action: String, onAction: () -> Unit, onGuide: (() -> Unit)? = null) {
+fun LockScreen(title: String, body: String, action: String, onGuide: (() -> Unit)? = null, onAction: () -> Unit) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
