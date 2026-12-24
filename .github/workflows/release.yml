@@ -1,0 +1,87 @@
+name: Release
+
+# Jeder Push auf main: erst alle Tests, dann entscheidet semantic-release anhand der Commits (feat -> minor, fix / perf -> patch),
+# ob es eine neue Version gibt. Die signierte APK haengt am GitHub-Release, der Familien-AppStore uebernimmt sie von dort.
+# Eigene Schritte statt des gemeinsamen Ablaufs, weil ein oeffentliches Repository keinen aus einem privaten aufrufen kann.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build, sign & publish
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Signing material present
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          # Vor dem Versionieren pruefen, sonst entstuende eine Version ohne APK.
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::KEYSTORE_BASE64 is missing"; exit 1; }
+          (umask 077; echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks")
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: test -s config/release-cert.sha256
+      - id: semrel
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
+        with:
+          extra_plugins: |
+            conventional-changelog-conventionalcommits@8.0.0
+            @semantic-release/exec@7.1.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.semrel.outputs.new_release_published == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        if: steps.semrel.outputs.new_release_published == 'true'
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        if: steps.semrel.outputs.new_release_published == 'true'
+      - name: Build, sign, verify, attach
+        if: steps.semrel.outputs.new_release_published == 'true'
+        env:
+          VERSION: ${{ steps.semrel.outputs.new_release_version }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          grep -qx "VERSION_NAME=$VERSION" version.properties
+          chmod +x gradlew && ./gradlew :app:assembleRelease --stacktrace
+          mkdir -p dist; APK="dist/umrah-$VERSION.apk"; cp app/build/outputs/apk/release/app-release.apk "$APK"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/apksigner" verify --verbose --print-certs "$APK" | tee certs.txt
+          want=$(tr -d ':[:space:]' < config/release-cert.sha256 | tr 'A-F' 'a-f'); [ ${#want} -eq 64 ]
+          grep -q "certificate SHA-256 digest: $want" certs.txt || { echo "::error::wrong signing certificate"; exit 1; }
+          "$BT/aapt2" dump badging "$APK" | tee badging.txt | head -3
+          grep -q "package: name='de.elmouddene.umrah' .*versionName='$VERSION'" badging.txt
+          ! grep -q 'application-debuggable' badging.txt
+          ! grep -q "android.permission.INTERNET" badging.txt
+          (cd dist && sha256sum ./*.apk > SHA256SUMS.txt)
+          gh release upload "v$VERSION" dist/* --clobber
+      - name: Remove signing material
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
