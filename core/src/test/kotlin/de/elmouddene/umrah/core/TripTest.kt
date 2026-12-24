@@ -93,6 +93,23 @@ class TripTest {
         assertEquals(setOf("offen", "kaputt"), days[2].second.map { it.id }.toSet())
     }
 
+    @Test fun `start page follows the clock and keeps tasks apart`() {
+        fun p(id: String, type: EntryType, date: String = "", time: String = "", end: String = "", done: Boolean = false) =
+            TripEntry(id, EntryKind.PLAN, title = id, type = type.name, date = date, time = time, endTime = end, done = done)
+        val e = listOf(
+            p("zug", EntryType.TRAIN, "2030-05-02", "08:00", "10:00"), p("melden", EntryType.HELP, "2030-05-02", "10:30"), p("flug", EntryType.FLIGHT, "2030-05-02", "15:00", "22:00"),
+            p("hotel", EntryType.HOTEL, "2030-05-02", "22:00").copy(endDate = "2030-05-06", endTime = "12:00"),
+            p("ohne", EntryType.TASK), p("alt", EntryType.TASK, "2030-04-01"), p("fertig", EntryType.TASK, done = true),
+        )
+        fun at(h: Int, m: Int = 0, day: Int = 2) = Plan.upcoming(e, LocalDate.of(2030, 5, day).atTime(h, m)).map { it.id }
+        assertEquals(listOf("zug", "melden", "flug", "hotel"), at(9))
+        assertEquals(listOf("melden", "flug", "hotel"), at(11))
+        assertEquals(listOf("flug", "hotel"), at(21, 59))
+        assertEquals(listOf("hotel"), at(23))
+        assertEquals(emptyList<String>(), at(1, day = 3))
+        assertEquals(listOf("alt", "ohne"), Plan.tasks(e).map { it.id })
+    }
+
     @Test fun `next shows open entries from today on`() {
         val e = listOf(plan("gestern", "2030-05-01"), plan("erledigt", "2030-05-02", done = true), plan("heute", "2030-05-02", "08:00"), plan("morgen", "2030-05-03"), plan("offen"))
         assertEquals(listOf("heute", "morgen"), Plan.next(e, LocalDate.of(2030, 5, 2)).map { it.id })

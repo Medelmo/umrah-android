@@ -119,10 +119,10 @@ fun HomeScreen(
     StatusIcons(white = true)
     val journey = remember(entries, now) { Journey.at(entries, now) }
     val today = now.atZone(journey.city.zone).toLocalDate()
-    val upcoming = Plan.next(entries, today, 40)
-    val next = upcoming.firstOrNull { EntryType.of(it) != EntryType.TASK }
-    val later = upcoming.filter { it.id != next?.id && EntryType.of(it) != EntryType.TASK }.take(2)
-    val tasks = upcoming.filter { EntryType.of(it) == EntryType.TASK }.take(3)
+    val upcoming = Plan.upcoming(entries, now.atZone(journey.city.zone).toLocalDateTime())
+    val next = upcoming.firstOrNull()
+    val later = upcoming.drop(1).take(2)
+    val tasks = Plan.tasks(entries).take(5)
     val pinned = documents.filter { it.pinned }
     val lists = entries.of(EntryKind.LIST).map { l -> l to entries.itemsOf(l.id) }.filter { (_, i) -> i.any { it.done } && i.any { !it.done } }
     val state = rememberLazyListState()
@@ -130,7 +130,7 @@ fun HomeScreen(
         item(key = "hero") { Hero(journey, now) { if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset else 0 } }
         item(key = "prayer") { PrayerCard(journey.city, now) }
         if (next != null) item(key = "next") { NextTicket(next, documents, today, onShow) { onOpen(next) } }
-        else item(key = "start") { Start(onImport, onAddPlan) }
+        else if (journey.phase == Journey.Phase.NONE) item(key = "start") { Start(onImport, onAddPlan) }
         if (later.isNotEmpty()) item(key = "later") {
             Group(Modifier.side(), later.map { e -> { LinkRow(EntryType.of(e).icon, e.title(isArabic()), whenText(e, today)) { onOpen(e) } } })
         }
@@ -248,8 +248,8 @@ private fun Hero(j: Journey, now: Instant, scroll: () -> Int) = BoxWithConstrain
         // Leichter Schatten: Weiss bleibt auch vor hellem Himmel lesbar.
         val shadow = Shadow(Color(0x66000000), Offset(0f, 2f), 14f)
         val number = big.length <= 3
-        Column(place.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = if (center) Alignment.CenterHorizontally else AbsoluteAlignment.Left, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(big, color = Color.White, style = (if (number) MaterialTheme.typography.displayLarge else if (center || big.length > 6 || j.phase == Journey.Phase.NONE) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayMedium).let { it.copy(shadow = shadow, lineHeight = it.fontSize * 1.05f, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)) })
+        Column(place.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = if (center) Alignment.CenterHorizontally else AbsoluteAlignment.Left, verticalArrangement = Arrangement.spacedBy(if (number) (-6).dp else 2.dp)) {
+            Text(big, color = Color.White, style = (if (number) MaterialTheme.typography.displayLarge else if (center || big.length > 6 || j.phase == Journey.Phase.NONE) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayMedium).let { it.copy(shadow = shadow, lineHeight = it.fontSize * (if (number) .9f else 1.05f), lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)) })
             Text(small, Modifier.width(170.dp), color = Color.White, style = MaterialTheme.typography.titleMedium.copy(shadow = shadow, textAlign = if (center) TextAlign.Center else TextAlign.Left))
         }
         SheetEdge(Modifier.align(Alignment.BottomCenter), 28.dp)
@@ -414,7 +414,8 @@ private fun TaskRow(t: TripEntry, today: LocalDate, onSave: (TripEntry) -> Unit)
     Tick(t.done)
     Column(Modifier.weight(1f)) {
         Text(t.title(isArabic()), style = MaterialTheme.typography.titleSmall)
-        Text(stringResource(R.string.until, whenText(t, today)), style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted)
+        val sub = if (Plan.date(t) != null) stringResource(R.string.until, whenText(t, today)) else t.text
+        if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = LocalPalette.current.muted)
     }
 }
 

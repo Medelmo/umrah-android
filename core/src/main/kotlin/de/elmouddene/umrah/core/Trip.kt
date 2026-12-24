@@ -1,6 +1,7 @@
 package de.elmouddene.umrah.core
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -78,4 +79,14 @@ object Plan {
     /** Die naechsten offenen Termine ab heute. Ein nicht abgehakter Termin von heute bleibt stehen, auch wenn die Uhrzeit vorbei ist. */
     fun next(entries: List<TripEntry>, today: LocalDate, max: Int = 3): List<TripEntry> =
         byDay(entries).filter { (d, _) -> d != null && d >= today }.flatMap { it.second }.filterNot { it.done }.take(max)
+
+    /** Offene Termine fuer die Startseite. Heute zaehlt die Uhr: Ein Termin faellt nach seinem Ende weg, ohne Ende nach zwei Stunden. */
+    fun upcoming(entries: List<TripEntry>, now: LocalDateTime): List<TripEntry> = next(entries, now.toLocalDate(), Int.MAX_VALUE).filter { e ->
+        val start = time(e)?.let { date(e)!!.atTime(it) } ?: return@filter EntryType.of(e) != EntryType.TASK
+        val end = runCatching { LocalDate.parse(e.endDate.ifBlank { e.date }).atTime(LocalTime.parse(e.endTime)) }.getOrNull() ?: start
+        EntryType.of(e) != EntryType.TASK && now < (if (EntryType.of(e) == EntryType.HOTEL) start else end).plusHours(if (end == start || EntryType.of(e) == EntryType.HOTEL) 2 else 0)
+    }
+
+    /** Offene Aufgaben: erst mit Datum, auch ueberfaellige, dann die ohne. */
+    fun tasks(entries: List<TripEntry>): List<TripEntry> = byDay(entries).flatMap { it.second }.filter { !it.done && EntryType.of(it) == EntryType.TASK }
 }
