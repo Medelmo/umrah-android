@@ -115,6 +115,15 @@ class TripTest {
         assertEquals(listOf("heute", "morgen"), Plan.next(e, LocalDate.of(2030, 5, 2)).map { it.id })
     }
 
+    @Test fun `health topics belong to the person named in the title`() {
+        fun info(title: String, type: String = "HEALTH") = TripEntry(title, EntryKind.INFO, title = title, type = type)
+        val e = listOf(info("Impfungen Kind 1"), info("Impfungen Kind 12"), info("Impfungen Papa"), info("Unsere Ärzte"), info("Papas Arbeit", "INFO"), info("Papa Handy", "PHONE"), info("Allergien Papa").copy(deleted = true))
+        assertEquals(listOf("Impfungen Kind 1"), e.healthOf("Kind 1").map { it.title })
+        assertEquals(listOf("Impfungen Papa"), e.healthOf(" papa ").map { it.title })
+        assertEquals(emptyList<TripEntry>(), e.healthOf(" "))
+        assertEquals(emptyList<TripEntry>(), e.healthOf("Arzt"))
+    }
+
     @Test fun `codec returns empty for damaged text`() {
         val e = listOf(TripEntry("c", EntryKind.CONTACT, title = "Hotel"))
         assertEquals(e, TripCodec.decode(TripCodec.encode(e)))

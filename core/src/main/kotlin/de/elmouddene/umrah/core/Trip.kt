@@ -65,6 +65,12 @@ object TripCodec {
 }
 
 fun List<TripEntry>.of(kind: EntryKind) = filter { it.kind == kind && !it.deleted }.sortedWith(compareBy({ it.rank }, { it.updatedAt }, { it.id }))
+/** Gesundheitsthemen mit dem Namen einer Person im Titel, etwa "Impfungen Kind 1". Sie gehoeren zur Person statt in die allgemeine Liste. */
+fun List<TripEntry>.healthOf(person: String): List<TripEntry> {
+    if (person.isBlank()) return emptyList()
+    val name = Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(person.trim()) + "(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE)
+    return of(EntryKind.INFO).filter { EntryType.of(it) == EntryType.HEALTH && name.containsMatchIn(it.title) }
+}
 fun List<TripEntry>.itemsOf(listId: String) = of(EntryKind.ITEM).filter { it.parent == listId }
 
 object Plan {

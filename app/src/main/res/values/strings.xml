@@ -247,6 +247,10 @@
         <item quantity="one">Tag bis %1$s</item>
         <item quantity="other">Tage bis %1$s</item>
     </plurals>
+    <plurals name="info_count">
+        <item quantity="one">%1$d Angabe</item>
+        <item quantity="other">%1$d Angaben</item>
+    </plurals>
     <plurals name="nights_until">
         <item quantity="one">%1$s Nacht bis %2$s</item>
         <item quantity="other">%1$s Nächte bis %2$s</item>

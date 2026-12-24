@@ -251,6 +251,14 @@
         <item quantity="many">يومًا حتى %1$s</item>
         <item quantity="other">يوم حتى %1$s</item>
     </plurals>
+    <plurals name="info_count">
+        <item quantity="zero">لا بيانات</item>
+        <item quantity="one">بيان واحد</item>
+        <item quantity="two">بيانان</item>
+        <item quantity="few">%1$d بيانات</item>
+        <item quantity="many">%1$d بيانًا</item>
+        <item quantity="other">%1$d بيان</item>
+    </plurals>
     <plurals name="nights_until">
         <item quantity="zero">%1$s ليلة حتى %2$s</item>
         <item quantity="one">%1$s ليلة حتى %2$s</item>

@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +43,7 @@ import de.elmouddene.umrah.core.EntryKind
 import de.elmouddene.umrah.core.EntryType
 import de.elmouddene.umrah.core.Secrets
 import de.elmouddene.umrah.core.TripEntry
+import de.elmouddene.umrah.core.healthOf
 import de.elmouddene.umrah.core.of
 
 /** Jede Person mit ihren Angaben und Dokumenten, darunter Wohnung und alles Uebrige. */
@@ -51,7 +53,8 @@ fun FamilyScreen(
     onEmergency: () -> Unit, onNotes: () -> Unit, onGuide: () -> Unit, onSettings: () -> Unit,
 ) {
     val people = entries.of(EntryKind.PERSON)
-    val infos = entries.of(EntryKind.INFO)
+    val health = people.associate { it.id to entries.healthOf(it.title) }
+    val infos = entries.of(EntryKind.INFO) - health.values.flatten().toSet()
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val person = people.firstOrNull { it.id == chosen } ?: people.firstOrNull()
     Screen(stringResource(R.string.family)) {
@@ -73,6 +76,8 @@ fun FamilyScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val own = documents.filter { it.person.isNotBlank() && it.person.equals(p.title, ignoreCase = true) }
                         if (own.isNotEmpty()) LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(own, key = { it.id }) { DocTile(it, onShow) } }
+                        val topics = health[p.id].orEmpty()
+                        if (topics.isNotEmpty()) Group(Modifier.side(), topics.map { e -> { LinkRow(EntryType.of(e).icon, e.title(isArabic()), pluralStringResource(R.plurals.info_count, e.fields.size, e.fields.size)) { onOpen(e) } } })
                         if (p.text.isNotBlank()) Column(Modifier.side().padding(start = 4.dp)) { SecretText(p) { Muted(p.text) } }
                         if (p.fields.isNotEmpty()) Fields(p, p.fields, Modifier.side())
                         Row(Modifier.side()) {
