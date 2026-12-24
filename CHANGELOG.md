@@ -1,3 +1,9 @@
+## [1.3.0](https://github.com/Medelmo/umrah-android/compare/v1.2.0...v1.3.0) (2026-12-24)
+
+### Neue Funktionen
+
+* Impfungen direkt bei der jeweiligen Person zeigen ([02a5547](https://github.com/Medelmo/umrah-android/commit/02a5547a2c7118eb8292f649a2a17c26d6e6a71a))
+
 ## [1.2.0](https://github.com/Medelmo/umrah-android/compare/v1.1.0...v1.2.0) (2026-12-24)
 
 ### Neue Funktionen
