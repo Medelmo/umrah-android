@@ -313,7 +313,7 @@ fun EmergencyScreen(contacts: List<TripEntry>, onBack: () -> Unit, onEdit: ((Tri
                 if (e.text.isNotBlank()) Text(e.text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content))
                 if (onEdit != null && e.public) Muted(stringResource(R.string.contact_public_on))
                 if (e.text.isNotBlank()) OutlinedButton({ big = e.id }, Modifier.fillMaxWidth().touch()) { Text(stringResource(R.string.show_big)) }
-                if (e.phone.isNotBlank()) OutlinedButton({ context.dial(e.phone) }, Modifier.fillMaxWidth().touch()) { Ico(R.drawable.ph_phone, size = 20.dp); Text(stringResource(R.string.call_number, e.phone), Modifier.padding(start = 8.dp)) }
+                if (e.phone.isNotBlank()) OutlinedButton({ context.dial(e.phone) }, Modifier.fillMaxWidth().touch()) { Ico(R.drawable.ph_phone, size = 20.dp); Text(stringResource(R.string.call_number, e.phone.ltr()), Modifier.padding(start = 8.dp)) }
             }
         }
     }

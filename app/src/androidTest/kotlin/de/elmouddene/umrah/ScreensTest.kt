@@ -215,7 +215,7 @@ class ScreensTest {
     @Test fun longScreensScrolled() {
         var step by mutableStateOf("today")
         rule.setContent { Stage("de", DesignId.MEKKA, false) { Trip(step, trip) } }
-        listOf("today", "family").forEach { step = it; rule.onNode(hasScrollToIndexAction()).performTouchInput { swipeUp(durationMillis = 400) }; shot("trip-$it-de-scrolled") }
+        listOf("today", "family").forEach { step = it; rule.onAllNodes(hasScrollToIndexAction())[0].performTouchInput { swipeUp(durationMillis = 400) }; shot("trip-$it-de-scrolled") }
     }
 
     @Test fun listTicksAddsAndKeepsTemplates() {

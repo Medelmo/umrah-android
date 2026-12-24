@@ -59,11 +59,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.elmouddene.umrah.R
@@ -135,12 +137,12 @@ private fun SkyHeader(title: String) {
     val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(Modifier.fillMaxWidth().height(inset + 132.dp).background(Brush.verticalGradient(listOf(top, lerp(top, d.sky[1], if (dark) .1f else .3f))))) {
         // Nur der obere Teil der Szene schaut hinter der Karte hervor.
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp).size(196.dp, 118.dp).clip(androidx.compose.ui.graphics.RectangleShape)) {
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp).size(168.dp, 118.dp).clip(androidx.compose.ui.graphics.RectangleShape)) {
             Image(painterResource(if (dark) d.night else d.day), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillWidth, alignment = Alignment.TopCenter)
         }
         Text(
             title, Modifier.align(Alignment.BottomStart).padding(start = 22.dp, bottom = 38.dp).semantics { heading() }, color = Color.White,
-            style = MaterialTheme.typography.displaySmall, maxLines = 1,
+            style = MaterialTheme.typography.headlineLarge.copy(shadow = Shadow(Color(0x66000000), Offset(0f, 2f), 12f)), maxLines = 1,
         )
         SheetEdge(Modifier.align(Alignment.BottomCenter))
     }
@@ -228,18 +230,21 @@ fun FieldRow(f: InfoField) {
         Ico(fieldIcon(f.icon), size = 28.dp, tint = c.highlight)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(f.label, style = MaterialTheme.typography.bodySmall, color = c.muted)
-            if (f.value.isNotBlank()) Text(f.value, style = MaterialTheme.typography.titleSmall)
+            if (f.value.isNotBlank()) Text(f.value, style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.ContentOrLtr))
             if (f.open) OpenMark()
             if (f.note.isNotBlank()) Text(f.note, style = MaterialTheme.typography.bodySmall, color = c.muted)
         }
         when {
             !copyable -> Unit
-            f.icon == "phone" -> IconButton({ context.dial(f.value) }, Modifier.size(48.dp)) { Ico(R.drawable.ph_phone, stringResource(R.string.call_number, f.value), tint = c.highlight) }
+            f.icon == "phone" -> IconButton({ context.dial(f.value) }, Modifier.size(48.dp)) { Ico(R.drawable.ph_phone, stringResource(R.string.call_number, f.value.ltr()), tint = c.highlight) }
             f.icon == "map" -> IconButton({ context.map(f.value) }, Modifier.size(48.dp)) { Ico(R.drawable.ph_map_pin, stringResource(R.string.open_map), tint = c.highlight) }
             else -> Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Ico(R.drawable.ph_copy, size = 19.dp, tint = c.muted) }
         }
     }
 }
+
+/** Haelt Telefonnummern auch im arabischen Satz in der richtigen Reihenfolge. */
+fun String.ltr() = "\u2066$this\u2069"
 
 /** Haken, der sich beim Antippen selbst zeichnet. Bedient wird die ganze Zeile. */
 @Composable

@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -73,6 +75,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -175,7 +178,6 @@ fun Scenery(light: Light, sun: Float, modifier: Modifier = Modifier, scroll: () 
     val rise = remember(d) { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(d) { rise.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     val twinkle = if (motion) rememberInfiniteTransition(label = "stars").animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Restart), label = "t") else null
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     BoxWithConstraints(modifier.clipToBounds()) {
         val w = maxWidth
         Crossfade(light, animationSpec = tween(700), label = "light") { l ->
@@ -192,7 +194,7 @@ fun Scenery(light: Light, sun: Float, modifier: Modifier = Modifier, scroll: () 
                     }
                     if (d.headline != Headline.ARCH) {
                         val x = .62f + .26f * sun
-                        val at = Offset((if (rtl) 1 - x else x) * size.width, size.height * (.20f - .06f * sin(PI.toFloat() * sun)))
+                        val at = Offset(x * size.width, size.height * (.20f - .06f * sin(PI.toFloat() * sun)))
                         if (night) moon(at) else sun(at)
                     }
                 }
@@ -232,9 +234,9 @@ private fun Hero(j: Journey, now: Instant, scroll: () -> Int) = BoxWithConstrain
         Scenery(light, sun, Modifier.fillMaxSize(), scroll)
         val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val place = when (d.headline) {
-            Headline.TOP -> Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = inset + 14.dp)
+            Headline.TOP -> Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = 24.dp, top = inset + 14.dp)
             Headline.ARCH -> Modifier.align(Alignment.TopCenter).padding(top = h - min(this@BoxWithConstraints.maxWidth, 560.dp) * .77f)
-            Headline.BOTTOM -> Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 46.dp)
+            Headline.BOTTOM -> Modifier.align(AbsoluteAlignment.BottomLeft).absolutePadding(left = 24.dp, bottom = 46.dp)
         }
         val center = d.headline == Headline.ARCH
         val (big, small) = when (j.phase) {
@@ -246,9 +248,9 @@ private fun Hero(j: Journey, now: Instant, scroll: () -> Int) = BoxWithConstrain
         // Leichter Schatten: Weiss bleibt auch vor hellem Himmel lesbar.
         val shadow = Shadow(Color(0x66000000), Offset(0f, 2f), 14f)
         val number = big.length <= 3
-        Column(place.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
-            Text(big, color = Color.White, style = (if (number) MaterialTheme.typography.displayLarge else if (center) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayMedium).copy(shadow = shadow))
-            Text(small, Modifier.width(if (center) 170.dp else 250.dp), color = Color.White, style = MaterialTheme.typography.titleMedium.copy(shadow = shadow, textAlign = if (center) TextAlign.Center else TextAlign.Start))
+        Column(place.semantics(mergeDescendants = true) { heading() }, horizontalAlignment = if (center) Alignment.CenterHorizontally else AbsoluteAlignment.Left, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(big, color = Color.White, style = (if (number) MaterialTheme.typography.displayLarge else if (center || big.length > 6 || j.phase == Journey.Phase.NONE) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayMedium).let { it.copy(shadow = shadow, lineHeight = it.fontSize * 1.05f, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)) })
+            Text(small, Modifier.width(170.dp), color = Color.White, style = MaterialTheme.typography.titleMedium.copy(shadow = shadow, textAlign = if (center) TextAlign.Center else TextAlign.Left))
         }
         SheetEdge(Modifier.align(Alignment.BottomCenter), 28.dp)
     }

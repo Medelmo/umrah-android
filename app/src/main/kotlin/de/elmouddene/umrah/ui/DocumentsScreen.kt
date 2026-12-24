@@ -97,7 +97,7 @@ fun DocumentsScreen(
             )
         }
         item(key = "filters") {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val used = documents.map { it.category }.distinct().sorted()
                 if (persons.size > 1) ChipRow(18.dp) {
                     Chip(stringResource(R.string.all), activePerson == null) { person = null }
