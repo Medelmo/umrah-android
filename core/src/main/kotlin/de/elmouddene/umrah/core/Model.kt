@@ -31,6 +31,7 @@ data class DocumentEntry(
 data class VaultIndex(
     val schema: Int = CURRENT_SCHEMA,
     val documents: List<DocumentEntry> = emptyList(),
+    val entries: List<TripEntry> = emptyList(),
 ) {
     companion object { const val CURRENT_SCHEMA = 1 }
 }

@@ -16,12 +16,17 @@ import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
 import de.elmouddene.umrah.core.DocumentTooLargeException
 import de.elmouddene.umrah.core.DocumentVault
+import de.elmouddene.umrah.core.EntryKind
 import de.elmouddene.umrah.core.LockGate
 import de.elmouddene.umrah.core.MimeTypes
 import de.elmouddene.umrah.core.ReservePackage
 import de.elmouddene.umrah.core.RoundCounter
+import de.elmouddene.umrah.core.Templates
+import de.elmouddene.umrah.core.TripCodec
+import de.elmouddene.umrah.core.TripEntry
 import de.elmouddene.umrah.core.UnsupportedDocumentException
 import de.elmouddene.umrah.core.WrongPasswordException
+import de.elmouddene.umrah.core.of
 import de.elmouddene.umrah.data.PageSource
 import de.elmouddene.umrah.data.PasswordProtectedException
 import de.elmouddene.umrah.data.UnreadableDocumentException
@@ -56,6 +61,9 @@ data class UiState(
     val message: Message? = null,
     val tawaf: RoundCounter = RoundCounter(),
     val sai: RoundCounter = RoundCounter(),
+    val entries: List<TripEntry> = emptyList(),
+    /** Freigegebene Notfallkarten, auch bei gesperrter App sichtbar. */
+    val publicContacts: List<TripEntry> = emptyList(),
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -69,6 +77,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         UiState(
             design = DesignId.fromName(prefs.getString("design", null)),
             tawaf = RoundCounter.of(prefs.getInt("tawaf", 0)), sai = RoundCounter.of(prefs.getInt("sai", 0)),
+            publicContacts = TripCodec.decode(prefs.getString("public_contacts", null)),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -105,7 +114,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun openVault(open: () -> DocumentVault) = work {
         val opened = try {
-            withContext(Dispatchers.IO) { open() }
+            withContext(Dispatchers.IO) { open().also { it.seed(Templates.entries) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -114,6 +123,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         vault = opened
         _state.update { it.copy(vaultReady = true, vaultBroken = false, documents = opened.documents) }
+        publishEntries(opened)
         if (opened.recovered) say(R.string.msg_recovered)
         nextIncoming()
     }
@@ -194,6 +204,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }.invokeOnCompletion { nextIncoming() }
     }
 
+    // --- Plan, Listen, Notizen, Notfall ---
+
+    fun save(entry: TripEntry) = changeEntries { save(entry) }
+    fun remove(entry: TripEntry) = changeEntries { deleteEntry(entry.id) }
+
+    /** Ohne Wartekreis, damit Abhaken sofort wirkt. Der Tresor selbst arbeitet eine Aenderung nach der anderen ab. */
+    private fun changeEntries(action: DocumentVault.() -> Unit) {
+        val v = vault ?: return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) { v.action() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(R.string.msg_save_failed)
+            }
+            publishEntries(v)
+        }
+    }
+
+    private fun publishEntries(v: DocumentVault) {
+        val all = v.entries
+        val open = all.of(EntryKind.CONTACT).filter { it.public }
+        if (open != _state.value.publicContacts) prefs.edit(commit = true) { putString("public_contacts", TripCodec.encode(open)) }
+        _state.update { it.copy(entries = all, publicContacts = open) }
+    }
+
     fun show(entry: DocumentEntry) {
         if (gate.state != LockGate.State.OPEN) return
         gate.startShowing()
@@ -234,7 +271,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val r = withContext(Dispatchers.IO) {
                 ReservePackage.import(v, password) { resolver.openInputStream(uri) ?: throw IOException("no stream") }
             }
-            say(R.string.msg_imported, r.total, r.changed)
+            say(R.string.msg_imported, r.total, r.changed, r.entries)
         } catch (e: CancellationException) {
             throw e
         } catch (e: WrongPasswordException) {
@@ -246,6 +283,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } finally {
             password.fill('0')
             _state.update { it.copy(documents = v.documents) }
+            publishEntries(v)
         }
     }
 

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,7 +78,7 @@ fun List<DocumentEntry>.persons() = map { it.person }.filter { it.isNotBlank() }
 @Composable
 fun DocumentsScreen(
     documents: List<DocumentEntry>, onShow: (DocumentEntry) -> Unit, onEdit: (DocumentEntry) -> Unit, onPin: (DocumentEntry) -> Unit,
-    onPickFiles: () -> Unit, onTakePhoto: () -> Unit, onSettings: () -> Unit, onGuide: () -> Unit,
+    onPickFiles: () -> Unit, onTakePhoto: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf<DocCategory?>(null) }
@@ -97,16 +96,14 @@ fun DocumentsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "head") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.documents), Modifier.weight(1f).semantics { heading() },
                         style = MaterialTheme.typography.headlineLarge,
                     )
-                    IconButton(onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
                 }
             }
             item(key = "band") { SignatureBand() }
-            item(key = "guide") { GuideCard(onGuide) }
             if (documents.isEmpty()) {
                 item(key = "empty") { EmptyState(onPickFiles, onTakePhoto) }
                 return@LazyColumn
@@ -179,7 +176,7 @@ private fun DocumentRow(doc: DocumentEntry, onShow: (DocumentEntry) -> Unit, onE
 }
 
 @Composable
-private fun GuideCard(onGuide: () -> Unit) {
+fun GuideCard(onGuide: () -> Unit) {
     val c = LocalPalette.current
     Surface(color = c.surface, shape = MaterialTheme.shapes.medium) {
         Row(

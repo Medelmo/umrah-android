@@ -96,6 +96,56 @@ class DocumentVault(private val dir: File, private val sealer: Sealer, private v
         fileOf(id).delete()
     }
 
+    // --- Plan, Listen, Notizen, Notfall ---
+
+    /** Alles einschliesslich der geloeschten Platzhalter, wie es auch ins Reservepaket geht. */
+    @get:Synchronized
+    val entries: List<TripEntry> get() = index.entries
+
+    /** Legt an oder ersetzt. Der Zeitstempel waechst immer, auch wenn die Uhr des Handys zurueckgestellt wurde. */
+    @Synchronized
+    fun save(entry: TripEntry): TripEntry {
+        require(entry.id.isNotBlank()) { "entry without id" }
+        val old = index.entries.firstOrNull { it.id == entry.id }
+        val saved = entry.copy(title = entry.title.trim(), text = entry.text.trim(), place = entry.place.trim(), phone = entry.phone.trim(), updatedAt = stamp(old))
+        writeIndex(index.copy(entries = if (old == null) index.entries + saved else index.entries.map { if (it.id == entry.id) saved else it }))
+        return saved
+    }
+
+    /** Loescht einen Eintrag, bei einer Liste auch ihre Punkte. Uebrig bleibt nur ein leerer Platzhalter. */
+    @Synchronized
+    fun deleteEntry(id: String) = writeIndex(
+        index.copy(
+            entries = index.entries.map {
+                if (it.id != id && it.parent != id) it
+                else TripEntry(it.id, it.kind, parent = it.parent, deleted = true, updatedAt = stamp(it))
+            },
+        ),
+    )
+
+    /** Ergaenzt fehlende Vorlagen. Geaenderte und geloeschte bleiben, wie sie sind. */
+    @Synchronized
+    fun seed(templates: List<TripEntry>) {
+        val known = index.entries.mapTo(HashSet()) { it.id }
+        val missing = templates.filterNot { it.id in known }
+        if (missing.isNotEmpty()) writeIndex(index.copy(entries = index.entries + missing))
+    }
+
+    /** Uebernimmt Eintraege aus einem Reservepaket, bei gleicher id gewinnt der neuere Stand. Liefert die Zahl der Aenderungen. */
+    @Synchronized
+    fun mergeEntries(incoming: List<TripEntry>): Int {
+        val mine = index.entries.associateByTo(LinkedHashMap()) { it.id }
+        var changed = 0
+        incoming.filter { it.id.isNotBlank() }.forEach { e ->
+            val old = mine[e.id]
+            if (old == null || old.updatedAt < e.updatedAt) { mine[e.id] = e; changed++ }
+        }
+        if (changed > 0) writeIndex(index.copy(entries = mine.values.toList()))
+        return changed
+    }
+
+    private fun stamp(old: TripEntry?) = maxOf(now(), (old?.updatedAt ?: 0) + 1)
+
     private fun insert(entry: DocumentEntry, bytes: ByteArray) {
         writeAtomically(fileOf(entry.id), sealer.seal(bytes, docContext(entry.id)))
         writeIndex(index.copy(documents = index.documents.filterNot { it.id == entry.id } + entry))

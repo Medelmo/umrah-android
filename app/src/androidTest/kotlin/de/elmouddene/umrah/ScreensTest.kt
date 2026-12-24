@@ -23,31 +23,51 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import de.elmouddene.umrah.core.DocCategory
 import de.elmouddene.umrah.core.DocumentEntry
+import de.elmouddene.umrah.core.EntryKind
 import de.elmouddene.umrah.core.Guide
 import de.elmouddene.umrah.core.MimeTypes
 import de.elmouddene.umrah.core.RoundCounter
+import de.elmouddene.umrah.core.Templates
+import de.elmouddene.umrah.core.TripEntry
+import de.elmouddene.umrah.core.itemsOf
+import de.elmouddene.umrah.core.of
 import de.elmouddene.umrah.data.PageSource
 import de.elmouddene.umrah.ui.DesignId
 import de.elmouddene.umrah.ui.DocumentsScreen
 import de.elmouddene.umrah.ui.EditScreen
 import de.elmouddene.umrah.ui.EditValues
+import de.elmouddene.umrah.ui.EmergencyScreen
+import de.elmouddene.umrah.ui.EntryEditScreen
 import de.elmouddene.umrah.ui.GuideScreen
+import de.elmouddene.umrah.ui.ListScreen
+import de.elmouddene.umrah.ui.ListsScreen
 import de.elmouddene.umrah.ui.LockScreen
+import de.elmouddene.umrah.ui.MoreScreen
+import de.elmouddene.umrah.ui.NotesScreen
+import de.elmouddene.umrah.ui.PlanScreen
 import de.elmouddene.umrah.ui.SettingsScreen
 import de.elmouddene.umrah.ui.ShowScreen
+import de.elmouddene.umrah.ui.Tab
+import de.elmouddene.umrah.ui.Tabs
+import de.elmouddene.umrah.ui.TodayScreen
 import de.elmouddene.umrah.ui.UmrahTheme
 import java.io.File
+import java.time.LocalDate
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -89,7 +109,7 @@ class ScreensTest {
 
     @Composable
     private fun Documents(docs: List<DocumentEntry>, onShow: (DocumentEntry) -> Unit = {}) =
-        DocumentsScreen(docs, onShow, {}, {}, {}, {}, {}, {})
+        DocumentsScreen(docs, onShow, {}, {}, {}, {})
 
     @Test fun allDesigns() {
         var step by mutableStateOf(Triple("de", DesignId.MARMOR, false))
@@ -131,6 +151,57 @@ class ScreensTest {
         rule.onAllNodesWithText("Runde fertig").assertCountEquals(0)
         rule.onNodeWithText("Eine zurück").performScrollTo().performClick()
         assertEquals(RoundCounter(6), count)
+    }
+
+    private val trip = Templates.entries.map { if (it.id in setOf("tpl-docs-1", "tpl-docs-2")) it.copy(done = true) else it } + listOf(
+        TripEntry("p1", EntryKind.PLAN, title = "Zug zum Flughafen", date = "2030-05-01", time = "08:15", place = "Hauptbahnhof", text = "Gleis 1, 20 Minuten vorher da sein"),
+        TripEntry("p2", EntryKind.PLAN, title = "Abflug", date = "2030-05-01", time = "15:00", done = true), TripEntry("p3", EntryKind.PLAN, title = "Hotel Beispiel", date = "2030-05-02"),
+        TripEntry("p4", EntryKind.PLAN, title = "Besuch im Museum"),
+        TripEntry("n1", EntryKind.NOTE, title = "Treffpunkt", text = "Vor Tor 79, bei der Uhr"),
+        TripEntry("c1", EntryKind.CONTACT, title = "Hotel Beispiel", text = "فندق المثال، شارع المثال، مكة المكرمة", phone = "+966 12 000 0000", public = true),
+    )
+    private val day = LocalDate.of(2030, 5, 1)
+
+    @Composable
+    private fun Trip(name: String, entries: List<TripEntry>, onSave: (TripEntry) -> Unit = {}) = when (name) {
+        "today" -> Tabs(Tab.TODAY, {}) { TodayScreen(entries, sampleDe, day, {}, {}, onSave, {}, {}, {}, {}) }
+        "today-empty" -> Tabs(Tab.TODAY, {}) { TodayScreen(Templates.entries, emptyList(), day, {}, {}, onSave, {}, {}, {}, {}) }
+        "plan" -> Tabs(Tab.PLAN, {}) { PlanScreen(entries, day, {}, onSave) {} }
+        "lists" -> Tabs(Tab.LISTS, {}) { ListsScreen(entries, {}) {} }
+        "list" -> ListScreen(entries.first { it.id == "tpl-docs" }, entries, {}, onSave, {})
+        "more" -> Tabs(Tab.MORE, {}) { MoreScreen({}, {}, {}, {}) }
+        "notes" -> NotesScreen(entries, {}, {}) {}
+        "sos" -> EmergencyScreen(entries.of(EntryKind.CONTACT), {}, {}) {}
+        "sos-locked" -> EmergencyScreen(emptyList(), {})
+        "edit-plan" -> EntryEditScreen(entries.first { it.id == "p1" }, false, onSave, {}, {})
+        else -> EntryEditScreen(entries.first { it.id == "c1" }, false, onSave, {}, {})
+    }
+
+    @Test fun tripScreens() {
+        var step by mutableStateOf(Triple("today", "de", DesignId.MARMOR to false))
+        rule.setContent { Stage(step.second, step.third.first, step.third.second) { Trip(step.first, trip) } }
+        listOf("today", "today-empty", "plan", "lists", "list", "more", "notes", "sos", "sos-locked", "edit-plan", "edit-contact").forEach { step = Triple(it, "de", DesignId.MARMOR to false); shot("trip-$it-de") }
+        listOf("today", "plan", "lists", "list", "sos", "edit-plan").forEach { step = Triple(it, "ar", DesignId.MARMOR to false); shot("trip-$it-ar") }
+        listOf(DesignId.BOGEN to true, DesignId.STAPEL to true, DesignId.FAHRPLAN to false).forEach { step = Triple("today", "de", it); shot("trip-today-de-${it.first.name.lowercase()}") }
+    }
+
+    @Test fun listTicksAddsAndKeepsTemplates() {
+        var entries by mutableStateOf(Templates.entries)
+        rule.setContent { Stage("de", DesignId.MARMOR, false) { Trip("list", entries) { e -> entries = entries.filterNot { it.id == e.id } + e } } }
+        rule.onNodeWithText("Reisepässe").performClick()
+        assertEquals(true, entries.first { it.id == "tpl-docs-1" }.done)
+        rule.onNodeWithText("Neuer Punkt").performTextInput("Ladekabel")
+        rule.onNodeWithContentDescription("Hinzufügen").performClick()
+        assertEquals("Ladekabel", entries.itemsOf("tpl-docs").last().title)
+    }
+
+    @Test fun bigCardOpensAndCloses() {
+        rule.setContent { Stage("de", DesignId.MARMOR, false) { Trip("sos", trip) } }
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Groß zeigen"))
+        rule.onNodeWithText("Groß zeigen").performClick()
+        shot("trip-big-de")
+        rule.onNodeWithText("Fertig").performClick()
+        rule.onNodeWithText("911").assertIsDisplayed()
     }
 
     @Test fun searchFindsAndTapShows() {
