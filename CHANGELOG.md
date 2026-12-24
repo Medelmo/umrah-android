@@ -1,3 +1,13 @@
+## [1.2.0](https://github.com/Medelmo/umrah-android/compare/v1.1.0...v1.2.0) (2026-12-24)
+
+### Neue Funktionen
+
+* Ausweisnummern, Krankheiten und Medikamente verborgen, mit dem Auge zeigen und verbergen ([7a1cd74](https://github.com/Medelmo/umrah-android/commit/7a1cd747e622a812b6d38c61b8dedad57a56dced))
+
+### Fehlerbehebungen
+
+* Dokument innerhalb 1 Minute ohne Entsperren schliessen und an dieselbe Stelle zurueck ([86d8627](https://github.com/Medelmo/umrah-android/commit/86d8627eaf010a38b96b42ba30b39f217e2dffde))
+
 ## [1.1.0](https://github.com/Medelmo/umrah-android/compare/v1.0.0...v1.1.0) (2026-12-24)
 
 ### Neue Funktionen
