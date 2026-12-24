@@ -8,6 +8,8 @@ Private Android-App der Familie (Kotlin, Compose). Läuft vollständig auf dem H
 
 Der Umrah-Leitfaden (`core/Guide.kt`) ist auch ohne Entsperren offen, damit der Rundenzähler beim Tawaf erreichbar bleibt.
 
+Dieses Repository ist öffentlich, auch die Protokolle und Ergebnisse der Bauläufe.
+
 **Nie ins Repository:** echte Dokumente, Buchungsnummern, Namen, Schlüssel. Beispiele heißen „Muster“, „Papa“, „Kind 1“.
 
 ## Sicherheit
