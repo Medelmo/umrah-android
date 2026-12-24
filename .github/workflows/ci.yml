@@ -76,7 +76,12 @@ jobs:
         if: always()
         run: |
           adb pull /sdcard/Android/data/de.elmouddene.umrah.test/files/shots shots || true
-          ls -l shots || true
+          [ -d shots ] || exit 0
+          # Verkleinerte Bildboegen (nur Beispieldaten) im Protokoll, damit man sie auch ohne Download pruefen kann.
+          command -v montage > /dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y imagemagick > /dev/null; }
+          mkdir -p sheets
+          montage shots/*.png -tile 6x2 -geometry 400x+8+8 sheets/s-%02d.jpg
+          for f in sheets/*.jpg; do echo "SHEET $f"; base64 -w 2000 "$f" | sed 's/^/B64 /'; echo "SHEETEND"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

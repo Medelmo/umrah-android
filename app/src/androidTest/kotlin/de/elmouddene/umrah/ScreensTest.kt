@@ -2,6 +2,8 @@ package de.elmouddene.umrah
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,7 +78,10 @@ class ScreensTest {
     @Composable
     private fun Stage(lang: String, design: DesignId, dark: Boolean, content: @Composable () -> Unit) {
         val cfg = Configuration(LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag(lang)) }
+        // Der Sprachkontext ist keine Activity mehr, die Dateiauswahl der Einstellungen braucht sie aber.
+        val registry = LocalContext.current as ActivityResultRegistryOwner
         CompositionLocalProvider(
+            LocalActivityResultRegistryOwner provides registry,
             LocalContext provides LocalContext.current.createConfigurationContext(cfg), LocalConfiguration provides cfg,
             LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
         ) { UmrahTheme(design, dark) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } } }
