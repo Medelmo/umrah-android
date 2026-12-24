@@ -1,0 +1,131 @@
+package de.elmouddene.umrah
+
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
+import de.elmouddene.umrah.core.DocCategory
+import de.elmouddene.umrah.core.DocumentEntry
+import de.elmouddene.umrah.core.MimeTypes
+import de.elmouddene.umrah.data.PageSource
+import de.elmouddene.umrah.ui.DesignId
+import de.elmouddene.umrah.ui.DocumentsScreen
+import de.elmouddene.umrah.ui.EditScreen
+import de.elmouddene.umrah.ui.EditValues
+import de.elmouddene.umrah.ui.LockScreen
+import de.elmouddene.umrah.ui.SettingsScreen
+import de.elmouddene.umrah.ui.ShowScreen
+import de.elmouddene.umrah.ui.UmrahTheme
+import java.io.File
+import java.util.Locale
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+private fun doc(id: Int, title: String, person: String, c: DocCategory, pinned: Boolean = false, note: String = "") =
+    DocumentEntry("$id", title, person, c, note, mimeType = MimeTypes.PDF, sizeBytes = 1, pinned = pinned, createdAt = 0, updatedAt = 0)
+
+private val sampleDe = listOf(
+    doc(1, "Bordkarte Hinflug", "Alle", DocCategory.TRAVEL, pinned = true), doc(2, "Reisepass", "Papa", DocCategory.IDENTITY),
+    doc(3, "Visum", "Kind 1", DocCategory.IDENTITY), doc(4, "Hotel Mekka", "Alle", DocCategory.STAY, note = "Check-in ab 16 Uhr"),
+    doc(5, "Versicherung", "Kind 2", DocCategory.INSURANCE),
+)
+private val sampleAr = listOf(
+    doc(1, "بطاقة الصعود", "الجميع", DocCategory.TRAVEL, pinned = true), doc(2, "جواز السفر", "بابا", DocCategory.IDENTITY),
+    doc(3, "تأشيرة", "الطفل 1", DocCategory.IDENTITY), doc(4, "فندق مكة", "الجميع", DocCategory.STAY),
+)
+
+class ScreensTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        File(dir, "$name.png").outputStream().use { rule.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Composable
+    private fun Stage(lang: String, design: DesignId, dark: Boolean, content: @Composable () -> Unit) {
+        val cfg = Configuration(LocalConfiguration.current).apply { setLocale(Locale.forLanguageTag(lang)) }
+        CompositionLocalProvider(
+            LocalContext provides LocalContext.current.createConfigurationContext(cfg), LocalConfiguration provides cfg,
+            LocalLayoutDirection provides if (lang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+        ) { UmrahTheme(design, dark) { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() } } }
+    }
+
+    @Composable
+    private fun Documents(docs: List<DocumentEntry>, onShow: (DocumentEntry) -> Unit = {}) =
+        DocumentsScreen(docs, onShow, {}, {}, {}, {}, {})
+
+    @Test fun allDesigns() {
+        var step by mutableStateOf(Triple("de", DesignId.MARMOR, false))
+        rule.setContent { Stage(step.first, step.second, step.third) { Documents(if (step.first == "de") sampleDe else sampleAr) } }
+        DesignId.entries.forEach { d ->
+            listOf(false, true).forEach { dark -> step = Triple("de", d, dark); shot("docs-de-${d.name.lowercase()}-${if (dark) "dark" else "light"}") }
+        }
+        step = Triple("ar", DesignId.MARMOR, false); shot("docs-ar-marmor-light")
+        step = Triple("ar", DesignId.BOGEN, true); shot("docs-ar-bogen-dark")
+    }
+
+    @Test fun otherScreens() {
+        var step by mutableStateOf("empty" to "de")
+        rule.setContent {
+            Stage(step.second, DesignId.MARMOR, false) {
+                when (step.first) {
+                    "empty" -> Documents(emptyList())
+                    "edit" -> EditScreen("Dokument bearbeiten", EditValues("Visum", "Kind 1", DocCategory.IDENTITY), listOf("Mama", "Papa", "Kind 1"), {}, {}, {})
+                    "settings" -> SettingsScreen(DesignId.MARMOR, 3, {}, {}, {}, { _, _ -> }, { _, _ -> })
+                    else -> LockScreen("Umrah", "Deine Dokumente sind gesperrt.", "Entsperren") {}
+                }
+            }
+        }
+        listOf("empty", "edit", "settings", "lock").forEach { step = it to "de"; shot("${it}-de") }
+        listOf("empty", "settings").forEach { step = it to "ar"; shot("${it}-ar") }
+    }
+
+    @Test fun searchFindsAndTapShows() {
+        var opened: DocumentEntry? = null
+        rule.setContent { Stage("de", DesignId.MARMOR, false) { Documents(sampleDe) { opened = it } } }
+        rule.onNodeWithText("Suchen, z. B. Visum").performTextInput("ausweise kind")
+        rule.onAllNodesWithText("Reisepass").assertCountEquals(0)
+        rule.onNodeWithText("Visum").performClick()
+        assertEquals("3", opened?.id)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun showModeRendersPdfAndOnlyExitIsUnlock() {
+        var exits = 0
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        rule.setContent { Stage("de", DesignId.MARMOR, true) { ShowScreen(sampleDe[0], { exits++ }) { PageSource.open(app, samplePdf(), MimeTypes.PDF) } } }
+        rule.waitUntilAtLeastOneExists(hasContentDescription("Bordkarte Hinflug, Seite 1 von 2"), 10_000)
+        rule.onNodeWithText("Seite 1 von 2").assertIsDisplayed()
+        shot("show-de")
+        rule.onNodeWithText("Fertig (Entsperren)").performClick()
+        assertEquals(1, exits)
+    }
+}

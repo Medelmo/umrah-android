@@ -1,0 +1,19 @@
+# Umrah-Begleiter
+
+Private Android-App der Familie (Kotlin, Compose). Läuft vollständig auf dem Handy, ohne Internet-Berechtigung.
+
+- `core/`: reine Logik ohne Android (Tresor, Verschlüsselung, Reservepaket, Suche, Sperre) mit Tests.
+- `app/`: Oberfläche. Ein Design ist ein Eintrag in `DesignId` (`ui/Design.kt`), es ändert nie Daten oder Bedienung.
+
+**Nie ins Repository:** echte Dokumente, Buchungsnummern, Namen, Schlüssel. Beispiele heißen „Muster“, „Papa“, „Kind 1“.
+
+## Sicherheit
+
+Jede Datei ist mit AES-256-GCM verschlüsselt und an ihre id gebunden. Der Tresorschlüssel liegt nur verpackt auf dem Handy, der
+Schlüssel dafür im Android Keystore. Er ist nicht an die Displaysperre gebunden, damit eine neue PIN keine Dokumente kostet; das
+Entsperren prüft `BiometricPrompt` getrennt. Google-Backup ist aus. Umzug und Reserve laufen über das Reservepaket (PBKDF2, Passwort).
+
+## Bauen
+
+`./gradlew :core:test :app:assembleDebug`. Die Testfassung heißt `de.elmouddene.umrah.test` und ist nur für Musterdaten gedacht.
+Die echte Fassung braucht den Release-Schlüssel (`signing/keystore.properties` oder GitHub-Secrets) und kommt über den ElMouddene-AppStore.
