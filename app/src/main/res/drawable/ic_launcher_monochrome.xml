@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Einfarbige Form fuer thematische Icons: Bogen, Kaaba mit Band und Tuer. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF" android:pathData="M54,30 L78,41 L54,52 L30,41 Z M30,45 L54,56.5 L78,45 L78,49 L54,60.5 L30,49 Z M30,54 L54,65.5 L78,54 L78,70 L54,82 L30,70 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M30,72 L30,57 C30,41 40,31 54,24 C68,31 78,41 78,57 L78,72" />
+    <path android:fillColor="#FFFFFF" android:pathData="M37,45 L54,41 L71,45 L71,48.5 L54,53.5 L37,48.5 Z" />
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M37,55 L54,60.5 L71,55 L71,73 L54,79.5 L37,73 Z M59,63 L59,73.5 L64.5,71.5 L64.5,61.2 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M37,50.5 L54,55.5 L71,50.5 L71,53 L54,58.3 L37,53 Z" />
 </vector>

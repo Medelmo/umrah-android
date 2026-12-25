@@ -3,7 +3,8 @@
     <!-- AppCompat-Basis, damit Per-App-Sprache (AppCompatDelegate.setApplicationLocales) auf allen API-Stufen greift.
          Das eigentliche Aussehen kommt aus Compose (DesignTheme). -->
     <style name="Theme.Umrah" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@color/window_bg</item>
+        <!-- Bis Android 11 zeichnet die App das Startbild selbst, ab Android 12 das System (values-v31). -->
+        <item name="android:windowBackground">@drawable/splash</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
