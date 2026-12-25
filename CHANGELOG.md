@@ -1,3 +1,9 @@
+## [1.4.0](https://github.com/Medelmo/umrah-android/compare/v1.3.1...v1.4.0) (2026-12-25)
+
+### Neue Funktionen
+
+* neues 3D-App-Icon, auch als Startbild beim Öffnen ([a725504](https://github.com/Medelmo/umrah-android/commit/a7255045b4b5e2118189bba8af2929bd922d9284))
+
 ## [1.3.1](https://github.com/Medelmo/umrah-android/compare/v1.3.0...v1.3.1) (2026-12-24)
 
 ### Fehlerbehebungen
